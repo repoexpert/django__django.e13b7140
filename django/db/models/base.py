@@ -645,11 +645,6 @@ class Model(metaclass=ModelBase):
             if field.is_relation and field.is_cached(self):
                 field.delete_cached_value(self)
 
-        # Clear cached relations.
-        for field in self._meta.related_objects:
-            if field.is_cached(self):
-                field.delete_cached_value(self)
-
         self._state.db = db_instance._state.db
 
     def serializable_value(self, field_name):
