@@ -8,11 +8,11 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, MiddlewareNotUsed
 from django.core.signals import request_finished
 from django.db import connections, transaction
+from django.middleware.exception import ExceptionMiddleware
 from django.urls import get_resolver, set_urlconf
 from django.utils.log import log_response
 from django.utils.module_loading import import_string
-
-from .exception import convert_exception_to_response
+from django.views import debug
 
 logger = logging.getLogger('django.request')
 
@@ -34,7 +34,7 @@ class BaseHandler:
         self._exception_middleware = []
 
         get_response = self._get_response_async if is_async else self._get_response
-        handler = convert_exception_to_response(get_response)
+        handler = get_response
         handler_is_async = is_async
         for middleware_path in reversed(settings.MIDDLEWARE):
             middleware = import_string(middleware_path)
@@ -80,16 +80,11 @@ class BaseHandler:
                 self._template_response_middleware.append(
                     self.adapt_method_mode(is_async, mw_instance.process_template_response),
                 )
-            if hasattr(mw_instance, 'process_exception'):
-                # The exception-handling stack is still always synchronous for
-                # now, so adapt that way.
-                self._exception_middleware.append(
-                    self.adapt_method_mode(False, mw_instance.process_exception),
-                )
 
-            handler = convert_exception_to_response(mw_instance)
+            handler = mw_instance
             handler_is_async = middleware_is_async
 
+        handler = ExceptionMiddleware(handler, self)
         # Adapt the top of the stack, if needed.
         handler = self.adapt_method_mode(is_async, handler, handler_is_async)
         # We only assign to this when initialization is complete as it is used
@@ -158,11 +153,6 @@ class BaseHandler:
         return response
 
     def _get_response(self, request):
-        """
-        Resolve and call the view, then apply view, exception, and
-        template_response middleware. This method is everything that happens
-        inside the request/response middleware.
-        """
         response = None
         callback, callback_args, callback_kwargs = self.resolve_request(request)
 

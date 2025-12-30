@@ -4,10 +4,11 @@ from django.contrib.redirects.models import Redirect
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponseGone, HttpResponsePermanentRedirect
-from django.utils.deprecation import MiddlewareMixin
+from django.middleware.exception import ExceptionMiddleware
 
 
-class RedirectFallbackMiddleware(MiddlewareMixin):
+class RedirectFallbackMiddleware(ExceptionMiddleware):
+
     # Defined as class-level attributes to be subclassing-friendly.
     response_gone_class = HttpResponseGone
     response_redirect_class = HttpResponsePermanentRedirect
@@ -19,6 +20,10 @@ class RedirectFallbackMiddleware(MiddlewareMixin):
                 "django.contrib.sites is not installed."
             )
         super().__init__(get_response)
+
+    def __call__(self, request):
+        response = super().__call__(request)
+        return self.process_response(request, response)
 
     def process_response(self, request, response):
         # No need to check for a redirect for non-404 responses.
