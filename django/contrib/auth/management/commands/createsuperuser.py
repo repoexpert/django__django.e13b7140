@@ -7,7 +7,6 @@ import sys
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.management import get_default_username
-from django.contrib.auth.password_validation import validate_password
 from django.core import exceptions
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS
@@ -92,9 +91,8 @@ class Command(BaseCommand):
             user_data[PASSWORD_FIELD] = None
         try:
             if options['interactive']:
-                # Same as user_data but without many to many fields and with
-                # foreign keys as fake model instances instead of raw IDs.
-                fake_user_data = {}
+                # Same as user_data but with foreign keys as fake model instances
+                # instead of raw IDs.
                 if hasattr(self.stdin, 'isatty') and not self.stdin.isatty():
                     raise NotRunningInTTYException
                 default_username = get_default_username(database=database)
@@ -116,30 +114,19 @@ class Command(BaseCommand):
                             username = None
                             continue
                 user_data[self.UserModel.USERNAME_FIELD] = username
-                fake_user_data[self.UserModel.USERNAME_FIELD] = (
-                    self.username_field.remote_field.model(username)
-                    if self.username_field.remote_field else username
-                )
                 # Prompt for required fields.
                 for field_name in self.UserModel.REQUIRED_FIELDS:
                     field = self.UserModel._meta.get_field(field_name)
                     user_data[field_name] = options[field_name]
                     while user_data[field_name] is None:
                         message = self._get_input_message(field)
-                        input_value = self.get_input_data(field, message)
-                        user_data[field_name] = input_value
-                        if field.many_to_many and input_value:
-                            if not input_value.strip():
+                        user_data[field_name] = self.get_input_data(field, message)
+                        if field.many_to_many and user_data[field_name]:
+                            if not user_data[field_name].strip():
                                 user_data[field_name] = None
                                 self.stderr.write('Error: This field cannot be blank.')
                                 continue
-                            user_data[field_name] = [pk.strip() for pk in input_value.split(',')]
-                        if not field.many_to_many:
-                            fake_user_data[field_name] = input_value
-
-                        # Wrap any foreign keys in fake model instances
-                        if field.many_to_one:
-                            fake_user_data[field_name] = field.remote_field.model(input_value)
+                            user_data[field_name] = [pk.strip() for pk in user_data[field_name].split(',')]
 
                 # Prompt for a password if the model has one.
                 while PASSWORD_FIELD in user_data and user_data[PASSWORD_FIELD] is None:
@@ -153,13 +140,6 @@ class Command(BaseCommand):
                         self.stderr.write("Error: Blank passwords aren't allowed.")
                         # Don't validate blank passwords.
                         continue
-                    try:
-                        validate_password(password2, self.UserModel(**fake_user_data))
-                    except exceptions.ValidationError as err:
-                        self.stderr.write('\n'.join(err.messages))
-                        response = input('Bypass password validation and create user anyway? [y/N]: ')
-                        if response.lower() != 'y':
-                            continue
                     user_data[PASSWORD_FIELD] = password
             else:
                 # Non-interactive mode.
