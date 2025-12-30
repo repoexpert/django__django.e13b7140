@@ -42,8 +42,7 @@ class Command(BaseCommand):
         from django.conf import Settings, global_settings, settings
 
         # Because settings are imported lazily, we need to explicitly load them.
-        if not settings.configured:
-            settings._setup()
+        settings._setup()
 
         user_settings = module_to_dict(settings._wrapped)
         default = options['default']
