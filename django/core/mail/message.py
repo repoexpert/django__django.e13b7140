@@ -247,9 +247,11 @@ class EmailMessage:
         msg = self._create_message(msg)
         msg['Subject'] = self.subject
         msg['From'] = self.extra_headers.get('From', self.from_email)
-        self._set_list_header_if_not_empty(msg, 'To', self.to)
-        self._set_list_header_if_not_empty(msg, 'Cc', self.cc)
-        self._set_list_header_if_not_empty(msg, 'Reply-To', self.reply_to)
+        msg['To'] = self.extra_headers.get('To', ', '.join(map(str, self.to)))
+        if self.cc:
+            msg['Cc'] = ', '.join(str(cc) for cc in self.cc)
+        if self.reply_to:
+            msg['Reply-To'] = self.extra_headers.get('Reply-To', ', '.join(str(r) for r in self.reply_to))
 
         # Email header names are case-insensitive (RFC 2045), so we have to
         # accommodate that when doing comparisons.
@@ -264,8 +266,9 @@ class EmailMessage:
             # Use cached DNS_NAME for performance
             msg['Message-ID'] = make_msgid(domain=DNS_NAME)
         for name, value in self.extra_headers.items():
-            if name.lower() != 'from':  # From is already handled
-                msg[name] = value
+            if name.lower() in ('from', 'to'):  # From and To are already handled
+                continue
+            msg[name] = value
         return msg
 
     def recipients(self):
