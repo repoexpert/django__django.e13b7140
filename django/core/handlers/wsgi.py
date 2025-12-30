@@ -1,3 +1,5 @@
+import cgi
+import codecs
 from io import BytesIO
 
 from django.conf import settings
@@ -78,8 +80,14 @@ class WSGIRequest(HttpRequest):
         self.META['PATH_INFO'] = path_info
         self.META['SCRIPT_NAME'] = script_name
         self.method = environ['REQUEST_METHOD'].upper()
-        # Set content_type, content_params, and encoding.
-        self._set_content_type_params(environ)
+        self.content_type, self.content_params = cgi.parse_header(environ.get('CONTENT_TYPE', ''))
+        if 'charset' in self.content_params:
+            try:
+                codecs.lookup(self.content_params['charset'])
+            except LookupError:
+                pass
+            else:
+                self.encoding = self.content_params['charset']
         try:
             content_length = int(environ.get('CONTENT_LENGTH'))
         except (ValueError, TypeError):
