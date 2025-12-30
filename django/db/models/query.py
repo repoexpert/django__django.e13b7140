@@ -421,7 +421,7 @@ class QuerySet:
                 'Calling QuerySet.get(...) with filters after %s() is not '
                 'supported.' % self.query.combinator
             )
-        clone = self._chain() if self.query.combinator else self.filter(*args, **kwargs)
+        clone = self.filter(*args, **kwargs)
         if self.query.can_filter() and not self.query.distinct_fields:
             clone = clone.order_by()
         limit = None
@@ -935,7 +935,6 @@ class QuerySet:
         Return a new QuerySet instance with the args ANDed to the existing
         set.
         """
-        self._not_support_combined_queries('filter')
         return self._filter_or_exclude(False, args, kwargs)
 
     def exclude(self, *args, **kwargs):
@@ -943,7 +942,6 @@ class QuerySet:
         Return a new QuerySet instance with NOT (args) ANDed to the existing
         set.
         """
-        self._not_support_combined_queries('exclude')
         return self._filter_or_exclude(True, args, kwargs)
 
     def _filter_or_exclude(self, negate, args, kwargs):
@@ -1044,7 +1042,7 @@ class QuerySet:
 
         If select_related(None) is called, clear the list.
         """
-        self._not_support_combined_queries('select_related')
+
         if self._fields is not None:
             raise TypeError("Cannot call select_related() after .values() or .values_list()")
 
@@ -1066,7 +1064,6 @@ class QuerySet:
         When prefetch_related() is called more than once, append to the list of
         prefetch lookups. If prefetch_related(None) is called, clear the list.
         """
-        self._not_support_combined_queries('prefetch_related')
         clone = self._chain()
         if lookups == (None,):
             clone._prefetch_related_lookups = ()
@@ -1161,7 +1158,6 @@ class QuerySet:
     def extra(self, select=None, where=None, params=None, tables=None,
               order_by=None, select_params=None):
         """Add extra SQL fragments to the query."""
-        self._not_support_combined_queries('extra')
         assert not self.query.is_sliced, \
             "Cannot change a query once a slice has been taken"
         clone = self._chain()
@@ -1183,7 +1179,6 @@ class QuerySet:
         The only exception to this is if None is passed in as the only
         parameter, in which case removal all deferrals.
         """
-        self._not_support_combined_queries('defer')
         if self._fields is not None:
             raise TypeError("Cannot call defer() after .values() or .values_list()")
         clone = self._chain()
@@ -1199,7 +1194,6 @@ class QuerySet:
         method and that are not already specified as deferred are loaded
         immediately when the queryset is evaluated.
         """
-        self._not_support_combined_queries('only')
         if self._fields is not None:
             raise TypeError("Cannot call only() after .values() or .values_list()")
         if fields == (None,):
