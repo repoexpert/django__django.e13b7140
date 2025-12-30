@@ -1,4 +1,3 @@
-
 import os
 import re
 from importlib import import_module
@@ -94,7 +93,7 @@ class OperationWriter:
         i = len(args)
         # Only iterate over remaining arguments
         for arg_name in operation_args[i:]:
-            if arg_name in kwargs:  # Don't sort to maintain signature order
+            if arg_name in kwargs:
                 arg_value = kwargs[arg_name]
                 _write(arg_name, arg_value)
 
@@ -170,17 +169,14 @@ class MigrationWriter:
         else:
             imports.add("from django.db import migrations")
 
-        # Sort imports by the package / module to be imported (the part after
-        # "from" in "from ... import ..." or after "import" in "import ...").
-        sorted_imports = sorted(imports, key=lambda i: i.split()[1])
-        items["imports"] = "\n".join(sorted_imports) + "\n" if imports else ""
+        items["imports"] = "\n".join(imports) + "\n" if imports else ""
         if migration_imports:
             items["imports"] += (
                 "\n\n# Functions from the following migrations need manual "
                 "copying.\n# Move them and any dependencies into this file, "
                 "then update the\n# RunPython operations to refer to the local "
                 "versions:\n# %s"
-            ) % "\n# ".join(sorted(migration_imports))
+            ) % "\n# ".join(migration_imports)
         # If there's a replaces, make a string for it
         if self.migration.replaces:
             items['replaces_str'] = "\n    replaces = %s\n" % self.serialize(self.migration.replaces)[0]
