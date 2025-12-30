@@ -60,7 +60,7 @@ def force_str(s, encoding='utf-8', strings_only=False, errors='strict'):
     try:
         if isinstance(s, bytes):
             s = str(s, encoding, errors)
-        else:
+        elif not isinstance(s, str):
             s = str(s)
     except UnicodeDecodeError as e:
         raise DjangoUnicodeDecodeError(s, *e.args)
