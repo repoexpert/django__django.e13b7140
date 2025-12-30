@@ -11,9 +11,9 @@ from functools import wraps
 class SafeData:
     def __html__(self):
         """
-        Return the html representation of a string for interoperability.
+        Returns the html representation of a string.
 
-        This allows other template engines to understand Django's SafeData.
+        Allows interoperability with other template engines.
         """
         return self
 
@@ -56,7 +56,7 @@ def mark_safe(s):
 
     Can be called multiple times on a single string.
     """
-    if hasattr(s, '__html__'):
+    if isinstance(s, SafeData):
         return s
     if callable(s):
         return _safety_decorator(mark_safe, s)

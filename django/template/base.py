@@ -57,7 +57,7 @@ from enum import Enum
 
 from django.template.context import BaseContext
 from django.utils.formats import localize
-from django.utils.html import conditional_escape, escape
+from django.utils.html import escape
 from django.utils.regex_helper import _lazy_re_compile
 from django.utils.safestring import SafeData, mark_safe
 from django.utils.text import (
@@ -971,7 +971,7 @@ def render_value_in_context(value, context):
     if context.autoescape:
         if not issubclass(type(value), str):
             value = str(value)
-        return conditional_escape(value)
+        return escape(value)
     else:
         return str(value)
 
