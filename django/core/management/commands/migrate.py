@@ -367,7 +367,7 @@ class Command(BaseCommand):
             if backwards:
                 prefix = 'Undo '
         if action is not None:
-            action = str(action).replace('\n', '')
+            action = action.replace('\n', '')
         elif backwards:
             action = 'IRREVERSIBLE'
             is_error = True
