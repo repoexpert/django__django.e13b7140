@@ -459,22 +459,17 @@ class BaseFormSet:
 
 def formset_factory(form, formset=BaseFormSet, extra=1, can_order=False,
                     can_delete=False, max_num=None, validate_max=False,
-                    min_num=None, validate_min=False, absolute_max=None,
+                    min_num=None, validate_min=False,
                     can_delete_extra=True):
     """Return a FormSet for the given form class."""
     if min_num is None:
         min_num = DEFAULT_MIN_NUM
     if max_num is None:
         max_num = DEFAULT_MAX_NUM
-    # absolute_max is a hard limit on forms instantiated, to prevent
-    # memory-exhaustion attacks. Default to max_num + DEFAULT_MAX_NUM
-    # (which is 2 * DEFAULT_MAX_NUM if max_num is None in the first place).
-    if absolute_max is None:
-        absolute_max = max_num + DEFAULT_MAX_NUM
-    if max_num > absolute_max:
-        raise ValueError(
-            "'absolute_max' must be greater or equal to 'max_num'."
-        )
+    # hard limit on forms instantiated, to prevent memory-exhaustion attacks
+    # limit is simply max_num + DEFAULT_MAX_NUM (which is 2*DEFAULT_MAX_NUM
+    # if max_num is None in the first place)
+    absolute_max = max_num + DEFAULT_MAX_NUM
     attrs = {
         'form': form,
         'extra': extra,
