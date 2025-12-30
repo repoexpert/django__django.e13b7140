@@ -336,17 +336,50 @@ def serializer_factory(value):
         # tuple.
         value = value.__reduce__()[1][0]
 
+    # Unfortunately some of these are order-dependent.
+    if isinstance(value, frozenset):
+        return FrozensetSerializer(value)
+    if isinstance(value, list):
+        return SequenceSerializer(value)
+    if isinstance(value, set):
+        return SetSerializer(value)
+    if isinstance(value, tuple):
+        return TupleSerializer(value)
+    if isinstance(value, dict):
+        return DictionarySerializer(value)
+    if isinstance(value, models.Choices):
+        return ChoicesSerializer(value)
+    if isinstance(value, enum.Enum):
+        return EnumSerializer(value)
+    if isinstance(value, datetime.datetime):
+        return DatetimeDatetimeSerializer(value)
+    if isinstance(value, (datetime.date, datetime.time, datetime.timedelta)):
+        return DateTimeSerializer(value)
+    if isinstance(value, SettingsReference):
+        return SettingsReferenceSerializer(value)
+    if isinstance(value, float):
+        return FloatSerializer(value)
+    if isinstance(value, (bool, int, type(None), bytes, str)):
+        return BaseSimpleSerializer(value)
+    if isinstance(value, decimal.Decimal):
+        return DecimalSerializer(value)
     if isinstance(value, models.Field):
         return ModelFieldSerializer(value)
+    if isinstance(value, type):
+        return TypeSerializer(value)
     if isinstance(value, models.manager.BaseManager):
         return ModelManagerSerializer(value)
     if isinstance(value, Operation):
         return OperationSerializer(value)
-    if isinstance(value, type):
-        return TypeSerializer(value)
+    if isinstance(value, functools.partial):
+        return FunctoolsPartialSerializer(value)
     # Anything that knows how to deconstruct itself.
     if hasattr(value, 'deconstruct'):
         return DeconstructableSerializer(value)
+    if isinstance(value, (types.FunctionType, types.BuiltinFunctionType)):
+        return FunctionTypeSerializer(value)
+    if isinstance(value, collections.Iterable):
+        return IterableSerializer(value)
     for type_, serializer_cls in Serializer._registry.items():
         if isinstance(value, type_):
             return serializer_cls(value)
