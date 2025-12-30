@@ -453,12 +453,10 @@ class QuerySet:
         obj.save(force_insert=True, using=self.db)
         return obj
 
-    def _prepare_for_bulk_create(self, objs):
+    def _populate_pk_values(self, objs):
         for obj in objs:
             if obj.pk is None:
-                # Populate new PK values.
                 obj.pk = obj._meta.pk.get_pk_value_on_save(obj)
-            obj._prepare_related_fields_for_save(operation_name='bulk_create')
 
     def bulk_create(self, objs, batch_size=None, ignore_conflicts=False):
         """
@@ -495,7 +493,7 @@ class QuerySet:
         opts = self.model._meta
         fields = opts.concrete_fields
         objs = list(objs)
-        self._prepare_for_bulk_create(objs)
+        self._populate_pk_values(objs)
         with transaction.atomic(using=self.db, savepoint=False):
             objs_with_pk, objs_without_pk = partition(lambda o: o.pk is None, objs)
             if objs_with_pk:
