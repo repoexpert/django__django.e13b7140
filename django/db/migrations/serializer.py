@@ -253,9 +253,8 @@ class SequenceSerializer(BaseSequenceSerializer):
 
 class SetSerializer(BaseSequenceSerializer):
     def _format(self):
-        # Serialize as a set literal except when value is empty because {}
-        # is an empty dict.
-        return '{%s}' if self.value else 'set(%s)'
+        # Don't use the literal "{%s}" as it doesn't support empty set
+        return "set([%s])"
 
 
 class SettingsReferenceSerializer(BaseSerializer):
