@@ -200,9 +200,6 @@ class Command(BaseCommand):
 
         pre_migrate_state = executor._create_project_state(with_applied_migrations=True)
         pre_migrate_apps = pre_migrate_state.apps
-        emit_pre_migrate_signal(
-            self.verbosity, self.interactive, connection.alias, apps=pre_migrate_apps, plan=plan,
-        )
 
         # Run the syncdb phase.
         if run_syncdb:
