@@ -52,26 +52,14 @@ class Media:
                 css = {}
             if js is None:
                 js = []
-        self._css_lists = [css]
-        self._js_lists = [js]
+        self._css = css
+        self._js = js
 
     def __repr__(self):
         return 'Media(css=%r, js=%r)' % (self._css, self._js)
 
     def __str__(self):
         return self.render()
-
-    @property
-    def _css(self):
-        css = defaultdict(list)
-        for css_list in self._css_lists:
-            for medium, sublist in css_list.items():
-                css[medium].append(sublist)
-        return {medium: self.merge(*lists) for medium, lists in css.items()}
-
-    @property
-    def _js(self):
-        return self.merge(*self._js_lists)
 
     def render(self):
         return mark_safe('\n'.join(chain.from_iterable(getattr(self, 'render_' + name)() for name in MEDIA_TYPES)))
@@ -146,14 +134,11 @@ class Media:
 
     def __add__(self, other):
         combined = Media()
-        combined._css_lists = self._css_lists[:]
-        combined._js_lists = self._js_lists[:]
-        for item in other._css_lists:
-            if item and item not in self._css_lists:
-                combined._css_lists.append(item)
-        for item in other._js_lists:
-            if item and item not in self._js_lists:
-                combined._js_lists.append(item)
+        combined._js = self.merge(self._js, other._js)
+        combined._css = {
+            medium: self.merge(self._css.get(medium, []), other._css.get(medium, []))
+            for medium in self._css.keys() | other._css.keys()
+        }
         return combined
 
 
