@@ -711,35 +711,27 @@ class NullBooleanSelect(Select):
     """
     def __init__(self, attrs=None):
         choices = (
-            ('unknown', _('Unknown')),
-            ('true', _('Yes')),
-            ('false', _('No')),
+            ('1', _('Unknown')),
+            ('2', _('Yes')),
+            ('3', _('No')),
         )
         super().__init__(attrs, choices)
 
     def format_value(self, value):
         try:
-            return {
-                True: 'true', False: 'false',
-                'true': 'true', 'false': 'false',
-                # For backwards compatibility with Django < 2.2.
-                '2': 'true', '3': 'false',
-            }[value]
+            return {True: '2', False: '3', '2': '2', '3': '3'}[value]
         except KeyError:
-            return 'unknown'
+            return '1'
 
     def value_from_datadict(self, data, files, name):
         value = data.get(name)
         return {
+            '2': True,
             True: True,
             'True': True,
+            '3': False,
             'False': False,
             False: False,
-            'true': True,
-            'false': False,
-            # For backwards compatibility with Django < 2.2.
-            '2': True,
-            '3': False,
         }.get(value)
 
 
