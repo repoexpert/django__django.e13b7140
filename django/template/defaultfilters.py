@@ -540,11 +540,11 @@ def first(value):
 @register.filter(is_safe=True, needs_autoescape=True)
 def join(value, arg, autoescape=True):
     """Join a list with a string, like Python's ``str.join(list)``."""
+    if autoescape:
+        value = [conditional_escape(v) for v in value]
     try:
-        if autoescape:
-            value = [conditional_escape(v) for v in value]
         data = conditional_escape(arg).join(value)
-    except TypeError:  # Fail silently if arg isn't iterable.
+    except AttributeError:  # fail silently but nicely
         return value
     return mark_safe(data)
 
