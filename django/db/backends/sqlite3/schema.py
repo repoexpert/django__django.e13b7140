@@ -193,8 +193,8 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         # Add in any altered fields
         if alter_field:
             old_field, new_field = alter_field
-            body.pop(old_field.name, None)
-            mapping.pop(old_field.column, None)
+            del body[old_field.name]
+            del mapping[old_field.column]
             body[new_field.name] = new_field
             if old_field.null and not new_field.null:
                 case_sql = "coalesce(%(col)s, %(default)s)" % {
