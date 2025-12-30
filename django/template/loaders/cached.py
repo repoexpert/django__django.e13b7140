@@ -87,7 +87,7 @@ class Loader(BaseLoader):
             if matching:
                 skip_prefix = self.generate_hash(matching)
 
-        return '-'.join(s for s in (str(template_name), skip_prefix) if s)
+        return ("%s-%s" % (template_name, skip_prefix)).strip('-')
 
     def generate_hash(self, values):
         return hashlib.sha1('|'.join(values).encode()).hexdigest()
