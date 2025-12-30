@@ -71,7 +71,7 @@ def _has_contribute_to_class(value):
 
 class ModelBase(type):
     """Metaclass for all models."""
-    def __new__(cls, name, bases, attrs, **kwargs):
+    def __new__(cls, name, bases, attrs):
         super_new = super().__new__
 
         # Also ensure initialization is only performed for subclasses of Model
@@ -96,7 +96,7 @@ class ModelBase(type):
                 contributable_attrs[obj_name] = obj
             else:
                 new_attrs[obj_name] = obj
-        new_class = super_new(cls, name, bases, new_attrs, **kwargs)
+        new_class = super_new(cls, name, bases, new_attrs)
 
         abstract = getattr(attr_meta, 'abstract', False)
         meta = attr_meta or getattr(new_class, 'Meta', None)
