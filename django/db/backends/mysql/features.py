@@ -19,6 +19,8 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     requires_explicit_null_ordering_when_grouping = True
     can_release_savepoints = True
     atomic_transactions = False
+    supports_column_check_constraints = False
+    supports_table_check_constraints = False
     can_clone_databases = True
     supports_temporal_subtraction = True
     supports_select_intersection = False
@@ -145,25 +147,8 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     @cached_property
     def supports_over_clause(self):
         if self.connection.mysql_is_mariadb:
-            return True
+            return self.connection.mysql_version >= (10, 2)
         return self.connection.mysql_version >= (8, 0, 2)
-
-    supports_frame_range_fixed_distance = property(operator.attrgetter('supports_over_clause'))
-
-    @cached_property
-    def supports_column_check_constraints(self):
-        if self.connection.mysql_is_mariadb:
-            return self.connection.mysql_version >= (10, 2, 1)
-        return self.connection.mysql_version >= (8, 0, 16)
-
-    supports_table_check_constraints = property(operator.attrgetter('supports_column_check_constraints'))
-
-    @cached_property
-    def can_introspect_check_constraints(self):
-        if self.connection.mysql_is_mariadb:
-            version = self.connection.mysql_version
-            return (version >= (10, 2, 22) and version < (10, 3)) or version >= (10, 3, 10)
-        return self.connection.mysql_version >= (8, 0, 16)
 
     @cached_property
     def has_select_for_update_skip_locked(self):
