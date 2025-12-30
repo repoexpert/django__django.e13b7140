@@ -12,7 +12,7 @@ import functools
 import inspect
 import sys
 import warnings
-from collections import Counter, namedtuple
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from itertools import chain, count, product
 from string import ascii_uppercase
@@ -58,12 +58,6 @@ def get_children_from_q(q):
             yield from get_children_from_q(child)
         else:
             yield child
-
-
-JoinInfo = namedtuple(
-    'JoinInfo',
-    ('final_field', 'targets', 'opts', 'joins', 'path', 'transform_function')
-)
 
 
 class RawQuery:
@@ -1026,9 +1020,10 @@ class Query(BaseExpression):
                 curr_opts = int_model._meta
                 continue
             link_field = curr_opts.get_ancestor_link(int_model)
-            join_info = self.setup_joins([link_field.name], curr_opts, alias)
+            _, _, _, joins, _ = self.setup_joins(
+                [link_field.name], curr_opts, alias)
             curr_opts = int_model._meta
-            alias = seen[int_model] = join_info.joins[-1]
+            alias = seen[int_model] = joins[-1]
         return alias or seen[None]
 
     def add_annotation(self, annotation, alias, is_summary=False, select=True):
@@ -1306,7 +1301,7 @@ class Query(BaseExpression):
         allow_many = not branch_negated or not split_subq
 
         try:
-            join_info = self.setup_joins(
+            field, sources, opts, join_list, path, _ = self.setup_joins(
                 parts, opts, alias, can_reuse=can_reuse, allow_many=allow_many,
                 reuse_with_filtered_relation=reuse_with_filtered_relation,
             )
@@ -1314,32 +1309,32 @@ class Query(BaseExpression):
             # Prevent iterator from being consumed by check_related_objects()
             if isinstance(value, Iterator):
                 value = list(value)
-            self.check_related_objects(join_info.final_field, value, join_info.opts)
+            self.check_related_objects(field, value, opts)
 
             # split_exclude() needs to know which joins were generated for the
             # lookup parts
-            self._lookup_joins = join_info.joins
+            self._lookup_joins = join_list
         except MultiJoin as e:
             return self.split_exclude(filter_expr, can_reuse, e.names_with_path)
 
         # Update used_joins before trimming since they are reused to determine
         # which joins could be later promoted to INNER.
-        used_joins.update(join_info.joins)
-        targets, alias, join_list = self.trim_joins(join_info.targets, join_info.joins, join_info.path)
+        used_joins.update(join_list)
+        targets, alias, join_list = self.trim_joins(sources, join_list, path)
         if can_reuse is not None:
             can_reuse.update(join_list)
 
-        if join_info.final_field.is_relation:
+        if field.is_relation:
             # No support for transforms for relational fields
             num_lookups = len(lookups)
             if num_lookups > 1:
                 raise FieldError('Related Field got invalid lookup: {}'.format(lookups[0]))
             if len(targets) == 1:
-                col = self._get_col(targets[0], join_info.final_field, alias)
+                col = targets[0].get_col(alias, field)
             else:
-                col = MultiColSource(alias, targets, join_info.targets, join_info.final_field)
+                col = MultiColSource(alias, targets, sources, field)
         else:
-            col = self._get_col(targets[0], join_info.final_field, alias)
+            col = targets[0].get_col(alias, field)
 
         condition = self.build_lookup(lookups, col, value)
         lookup_type = condition.lookup_name
@@ -1363,7 +1358,7 @@ class Query(BaseExpression):
                     self.alias_map[join_list[-1]].join_type == LOUTER
                 ):
                     lookup_class = targets[0].get_lookup('isnull')
-                    col = self._get_col(targets[0], join_info.targets[0], alias)
+                    col = targets[0].get_col(alias, sources[0])
                     clause.add(lookup_class(col, False), AND)
                 # If someval is a nullable column, someval IS NOT NULL is
                 # added.
@@ -1673,7 +1668,7 @@ class Query(BaseExpression):
             joins.append(alias)
             if filtered_relation:
                 filtered_relation.path = joins[:]
-        return JoinInfo(final_field, targets, opts, joins, path, final_transformer)
+        return final_field, targets, opts, joins, path, final_transformer
 
     def trim_joins(self, targets, joins, path):
         """
@@ -1745,8 +1740,9 @@ class Query(BaseExpression):
                 for transform in field_list[1:]:
                     annotation = self.try_transform(annotation, transform)
                 return annotation
-            join_info = self.setup_joins(field_list, self.get_meta(), self.get_initial_alias(), can_reuse=reuse)
-            targets, final_alias, join_list = self.trim_joins(join_info.targets, join_info.joins, join_info.path)
+            field, sources, opts, join_list, path, _ = self.setup_joins(
+                field_list, self.get_meta(), self.get_initial_alias(), can_reuse=reuse)
+            targets, final_alias, join_list = self.trim_joins(sources, join_list, path)
             if not allow_joins and len(join_list) > 1:
                 raise FieldError('Joined field references are not permitted in this query')
             if len(targets) > 1:
@@ -1754,10 +1750,10 @@ class Query(BaseExpression):
                                  "isn't supported")
             # Verify that the last lookup in name is a field or a transform:
             # transform_function() raises FieldError if not.
-            transform = join_info.transform_function(targets[0], final_alias)
+            col = targets[0].get_col(final_alias, sources[0])
             if reuse is not None:
                 reuse.update(join_list)
-            return transform
+            return col
 
     def split_exclude(self, filter_expr, can_reuse, names_with_path):
         """
@@ -1921,14 +1917,15 @@ class Query(BaseExpression):
             for name in field_names:
                 # Join promotion note - we must not remove any rows here, so
                 # if there is no existing joins, use outer join.
-                join_info = self.setup_joins(name.split(LOOKUP_SEP), opts, alias, allow_many=allow_m2m)
+                _, targets, _, joins, path, _ = self.setup_joins(
+                    name.split(LOOKUP_SEP), opts, alias, allow_many=allow_m2m)
                 targets, final_alias, joins = self.trim_joins(
-                    join_info.targets,
-                    join_info.joins,
-                    join_info.path,
+                    targets,
+                    joins,
+                    path,
                 )
                 for target in targets:
-                    cols.append(join_info.transform_function(target, final_alias))
+                    cols.append(target.get_col(final_alias))
             if cols:
                 self.set_select(cols)
         except MultiJoin:
