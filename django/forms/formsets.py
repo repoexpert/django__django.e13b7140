@@ -58,8 +58,8 @@ class BaseFormSet:
     ordering_widget = NumberInput
     default_error_messages = {
         'missing_management_form': _(
-            'ManagementForm data is missing or has been tampered with. Missing fields: '
-            '%(field_names)s. You may need to file a bug report if the issue persists.'
+            'ManagementForm data is missing or has been tampered with. You may need to '
+            'file a bug report if the issue persists.'
         ),
     }
 
@@ -110,7 +110,11 @@ class BaseFormSet:
         """Return the ManagementForm instance for this FormSet."""
         if self.is_bound:
             form = ManagementForm(self.data, auto_id=self.auto_id, prefix=self.prefix)
-            form.full_clean()
+            if not form.is_valid():
+                raise ValidationError(
+                    _('ManagementForm data is missing or has been tampered with'),
+                    code='missing_management_form',
+                )
         else:
             form = ManagementForm(auto_id=self.auto_id, prefix=self.prefix, initial={
                 TOTAL_FORM_COUNT: self.total_form_count(),
@@ -339,18 +343,13 @@ class BaseFormSet:
         if not self.is_bound:  # Stop further processing.
             return
 
+        # This is where the management form is actually validated. If it's
+        # invalid, we might not be able to get the correct form counts.
         if not self.management_form.is_valid():
-            error = ValidationError(
+            raise ValidationError(
                 self.error_messages['missing_management_form'],
-                params={
-                    'field_names': ', '.join(
-                        self.management_form.add_prefix(field_name)
-                        for field_name in self.management_form.errors
-                    ),
-                },
                 code='missing_management_form',
             )
-            self._non_form_errors.append(error)
 
         for i, form in enumerate(self.forms):
             # Empty forms are unchanged forms beyond those with initial data.
