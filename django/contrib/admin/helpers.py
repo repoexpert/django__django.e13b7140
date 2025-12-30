@@ -188,7 +188,7 @@ class AdminReadonlyField:
         if not self.is_first:
             attrs["class"] = "inline"
         label = self.field['label']
-        return format_html('<label{}>{}{}</label>', flatatt(attrs), capfirst(label), self.form.label_suffix)
+        return format_html('<label{}>{}:</label>', flatatt(attrs), capfirst(label))
 
     def get_admin_url(self, remote_field, remote_obj):
         url_name = 'admin:%s_%s_change' % (
