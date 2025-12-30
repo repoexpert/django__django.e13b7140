@@ -1,6 +1,5 @@
 import os
 
-from django.apps import apps
 from django.contrib.staticfiles.finders import get_finders
 from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.checks import Tags
@@ -65,7 +64,7 @@ class Command(BaseCommand):
         )
         parser.add_argument(
             '--no-default-ignore', action='store_false', dest='use_default_ignore_patterns',
-            help="Don't ignore the common private glob-style patterns (defaults to 'CVS', '.*' and '*~').",
+            help="Don't ignore the common private glob-style patterns 'CVS', '.*' and '*~'.",
         )
 
     def set_options(self, **options):
@@ -79,7 +78,7 @@ class Command(BaseCommand):
         self.dry_run = options['dry_run']
         ignore_patterns = options['ignore_patterns']
         if options['use_default_ignore_patterns']:
-            ignore_patterns += apps.get_app_config('staticfiles').ignore_patterns
+            ignore_patterns += ['CVS', '.*', '*~']
         self.ignore_patterns = list({os.path.normpath(p) for p in ignore_patterns})
         self.post_process = options['post_process']
 
