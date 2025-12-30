@@ -174,14 +174,10 @@ def parse_http_date(date):
     try:
         year = int(m['year'])
         if year < 100:
-            current_year = datetime.datetime.utcnow().year
-            current_century = current_year - (current_year % 100)
-            if year - (current_year % 100) > 50:
-                # year that appears to be more than 50 years in the future are
-                # interpreted as representing the past.
-                year += current_century - 100
+            if year < 70:
+                year += 2000
             else:
-                year += current_century
+                year += 1900
         month = MONTHS.index(m['mon'].lower()) + 1
         day = int(m['day'])
         hour = int(m['hour'])
