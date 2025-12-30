@@ -6,6 +6,7 @@ import copy
 import datetime
 import warnings
 from collections import defaultdict
+from contextlib import contextmanager
 from itertools import chain
 
 from django.forms.utils import to_current_timezone
@@ -661,6 +662,13 @@ class ChoiceWidget(Widget):
             except AttributeError:
                 pass
         return getter(name)
+
+    @contextmanager
+    def override_choices(self, choices):
+        old = self.choices
+        self.choices = choices
+        yield
+        self.choices = old
 
     def format_value(self, value):
         """Return selected values as a list."""
