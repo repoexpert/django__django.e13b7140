@@ -91,8 +91,6 @@ class CookieStorage(BaseStorage):
             response.set_cookie(
                 self.cookie_name, encoded_data,
                 domain=settings.SESSION_COOKIE_DOMAIN,
-                secure=settings.SESSION_COOKIE_SECURE or None,
-                httponly=settings.SESSION_COOKIE_HTTPONLY or None,
                 samesite=settings.SESSION_COOKIE_SAMESITE,
             )
         else:
