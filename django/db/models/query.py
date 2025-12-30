@@ -4,6 +4,7 @@ The main QuerySet implementation. This provides the public API for the ORM.
 
 import copy
 import operator
+import sys
 import warnings
 from itertools import chain
 
@@ -587,11 +588,12 @@ class QuerySet:
                     params = dict(resolve_callables(params))
                     return self.create(**params), True
             except IntegrityError:
+                exc_info = sys.exc_info()
                 try:
                     return self.get(**kwargs), False
                 except self.model.DoesNotExist:
                     pass
-                raise
+                raise exc_info[0](exc_info[1]).with_traceback(exc_info[2])
 
     def update_or_create(self, defaults=None, **kwargs):
         """
