@@ -83,8 +83,6 @@ class ThreadedWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
 
 
 class ServerHandler(simple_server.ServerHandler):
-    http_version = '1.1'
-
     def __init__(self, stdin, stdout, stderr, environ, **kwargs):
         """
         Use a LimitedStream so that unread request data will be ignored at
@@ -124,8 +122,6 @@ class ServerHandler(simple_server.ServerHandler):
 
 
 class WSGIRequestHandler(simple_server.WSGIRequestHandler):
-    protocol_version = 'HTTP/1.1'
-
     def address_string(self):
         # Short-circuit parent method to not call socket.getfqdn
         return self.client_address[0]
@@ -172,17 +168,8 @@ class WSGIRequestHandler(simple_server.WSGIRequestHandler):
         return super().get_environ()
 
     def handle(self):
-        self.close_connection = True
-        self.handle_one_request()
-        while not self.close_connection:
-            self.handle_one_request()
-        try:
-            self.connection.shutdown(socket.SHUT_WR)
-        except (AttributeError, OSError):
-            pass
+        """Copy of WSGIRequestHandler, but with different ServerHandler"""
 
-    def handle_one_request(self):
-        """Copy of WSGIRequestHandler.handle() but with different ServerHandler"""
         self.raw_requestline = self.rfile.readline(65537)
         if len(self.raw_requestline) > 65536:
             self.requestline = ''
