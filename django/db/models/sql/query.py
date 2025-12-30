@@ -2195,6 +2195,13 @@ class Query(BaseExpression):
         self.clear_deferred_loading()
         self.clear_select_fields()
 
+        if self.group_by is True:
+            self.add_fields((f.attname for f in self.model._meta.concrete_fields), False)
+            # Disable GROUP BY aliases to avoid orphaning references to the
+            # SELECT clause which is about to be cleared.
+            self.set_group_by(allow_aliases=False)
+            self.clear_select_fields()
+
         if fields:
             field_names = []
             extra_names = []
@@ -2218,15 +2225,7 @@ class Query(BaseExpression):
         else:
             field_names = [f.attname for f in self.model._meta.concrete_fields]
             selected = frozenset(field_names)
-        # Selected annotations must be known before setting the GROUP BY
-        # clause.
-        if self.group_by is True:
-            self.add_fields((f.attname for f in self.model._meta.concrete_fields), False)
-            # Disable GROUP BY aliases to avoid orphaning references to the
-            # SELECT clause which is about to be cleared.
-            self.set_group_by(allow_aliases=False)
-            self.clear_select_fields()
-        elif self.group_by:
+        if self.group_by:
             # Resolve GROUP BY annotation references if they are not part of
             # the selected fields anymore.
             group_by = []
