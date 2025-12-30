@@ -16,10 +16,6 @@ class DatabaseClient(BaseDatabaseClient):
         dbname = settings_dict.get('NAME') or 'postgres'
         user = settings_dict.get('USER')
         passwd = settings_dict.get('PASSWORD')
-        sslmode = options.get('sslmode')
-        sslrootcert = options.get('sslrootcert')
-        sslcert = options.get('sslcert')
-        sslkey = options.get('sslkey')
 
         if user:
             args += ['-U', user]
@@ -33,14 +29,6 @@ class DatabaseClient(BaseDatabaseClient):
         env = {}
         if passwd:
             env['PGPASSWORD'] = str(passwd)
-        if sslmode:
-            env['PGSSLMODE'] = str(sslmode)
-        if sslrootcert:
-            env['PGSSLROOTCERT'] = str(sslrootcert)
-        if sslcert:
-            env['PGSSLCERT'] = str(sslcert)
-        if sslkey:
-            env['PGSSLKEY'] = str(sslkey)
         return args, env
 
     def runshell(self, parameters):
