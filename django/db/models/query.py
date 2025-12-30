@@ -5,7 +5,6 @@ The main QuerySet implementation. This provides the public API for the ORM.
 import copy
 import operator
 import warnings
-from itertools import chain
 
 import django
 from django.conf import settings
@@ -1113,10 +1112,7 @@ class QuerySet:
         clone = self._chain()
         names = self._fields
         if names is None:
-            names = set(chain.from_iterable(
-                (field.name, field.attname) if hasattr(field, 'attname') else (field.name,)
-                for field in self.model._meta.get_fields()
-            ))
+            names = {f.name for f in self.model._meta.get_fields()}
 
         for alias, annotation in annotations.items():
             if alias in names:
