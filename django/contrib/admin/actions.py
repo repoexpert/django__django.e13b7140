@@ -56,7 +56,7 @@ def delete_selected(modeladmin, request, queryset):
         'title': title,
         'objects_name': str(objects_name),
         'deletable_objects': [deletable_objects],
-        'model_count': dict(model_count).items(),
+        'model_count': dict(model_count),
         'queryset': queryset,
         'perms_lacking': perms_needed,
         'protected': protected,
