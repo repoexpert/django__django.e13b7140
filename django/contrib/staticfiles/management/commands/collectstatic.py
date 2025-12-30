@@ -307,7 +307,7 @@ class Command(BaseCommand):
         if self.dry_run:
             self.log("Pretending to link '%s'" % source_path, level=1)
         else:
-            self.log("Linking '%s'" % source_path, level=2)
+            self.log("Linking '%s'" % source_path, level=1)
             full_path = self.storage.path(prefixed_path)
             os.makedirs(os.path.dirname(full_path), exist_ok=True)
             try:
@@ -343,7 +343,7 @@ class Command(BaseCommand):
         if self.dry_run:
             self.log("Pretending to copy '%s'" % source_path, level=1)
         else:
-            self.log("Copying '%s'" % source_path, level=2)
+            self.log("Copying '%s'" % source_path, level=1)
             with source_storage.open(path) as source_file:
                 self.storage.save(prefixed_path, source_file)
         self.copied_files.append(prefixed_path)
