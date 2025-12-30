@@ -55,9 +55,8 @@ class Command(BaseCommand):
                 migration_name, app_label))
         target = (app_label, migration.name)
 
-        # Show begin/end around output for atomic migrations, if the database
-        # supports transactional DDL.
-        self.output_transaction = migration.atomic and connection.features.can_rollback_ddl
+        # Show begin/end around output only for atomic migrations
+        self.output_transaction = migration.atomic
 
         # Make a plan that represents just the requested migrations and show SQL
         # for it
