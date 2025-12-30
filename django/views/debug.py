@@ -484,24 +484,19 @@ class ExceptionReporter:
 
 
 def technical_404_response(request, exception):
-    """Create a technical 404 error response. `exception` is the Http404."""
+    "Create a technical 404 error response. The exception should be the Http404."
     try:
-        error_url = exception.args[0]['path']
-    except (IndexError, TypeError, KeyError):
+        tried = exception.tried
+        error_url = exception.path
+    except AttributeError:
+        tried = []
         error_url = request.path_info[1:]  # Trim leading slash
-
-    try:
-        tried = exception.args[0]['tried']
-    except (IndexError, TypeError, KeyError):
-        resolved = True
-        tried = request.resolver_match.tried if request.resolver_match else None
     else:
-        resolved = False
-        if (not tried or (                  # empty URLconf
-            request.path == '/' and
-            len(tried) == 1 and             # default URLconf
-            len(tried[0]) == 1 and
-            getattr(tried[0][0], 'app_name', '') == getattr(tried[0][0], 'namespace', '') == 'admin'
+        if (not tried                           # empty URLconf
+            or (request.path == '/'
+                and len(tried) == 1             # default URLconf
+                and len(tried[0]) == 1
+                and getattr(tried[0][0], 'app_name', '') == getattr(tried[0][0], 'namespace', '') == 'admin'
         )):
             return default_urlconf(request)
 
