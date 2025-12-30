@@ -1099,22 +1099,19 @@ class MigrationAutodetector:
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
 
-            # We run the old version through the field renames to account for those
-            old_value = old_model_state.options.get(option_name)
-            old_value = {
-                tuple(
-                    self.renamed_fields.get((app_label, model_name, n), n)
-                    for n in unique
-                )
-                for unique in old_value
-            } if old_value else set()
-
-            new_value = new_model_state.options.get(option_name)
-            new_value = set(new_value) if new_value else set()
-
-            if old_value != new_value:
+            if old_model_state.options.get(option_name) is None:
+                old_value = None
+            else:
+                old_value = [
+                    [
+                        self.renamed_fields.get((app_label, model_name, n), n)
+                        for n in unique
+                    ]
+                    for unique in old_model_state.options[option_name]
+                ]
+            if old_value != new_model_state.options.get(option_name):
                 dependencies = []
-                for foo_togethers in new_value:
+                for foo_togethers in new_model_state.options.get(option_name, []):
                     for field_name in foo_togethers:
                         field = self.new_apps.get_model(app_label, model_name)._meta.get_field(field_name)
                         if field.remote_field and field.remote_field.model:
@@ -1124,7 +1121,7 @@ class MigrationAutodetector:
                     app_label,
                     operation(
                         name=model_name,
-                        **{option_name: new_value}
+                        **{option_name: new_model_state.options.get(option_name)}
                     ),
                     dependencies=dependencies,
                 )
