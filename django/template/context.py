@@ -197,17 +197,15 @@ class RenderContext(BaseContext):
         return self.dicts[-1][key]
 
     @contextmanager
-    def push_state(self, template, isolated_context=True):
+    def push_state(self, template):
         initial = self.template
         self.template = template
-        if isolated_context:
-            self.push()
+        self.push()
         try:
             yield
         finally:
             self.template = initial
-            if isolated_context:
-                self.pop()
+            self.pop()
 
 
 class RequestContext(Context):
