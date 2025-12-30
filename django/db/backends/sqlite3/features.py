@@ -2,6 +2,7 @@ import operator
 import platform
 
 from django.db import transaction
+from django.db import utils
 from django.db.backends.base.features import BaseDatabaseFeatures
 from django.db.utils import OperationalError
 from django.utils.functional import cached_property
@@ -37,6 +38,26 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     # reasonably performant way.
     supports_pragma_foreign_key_check = Database.sqlite_version_info >= (3, 20, 0)
     can_defer_constraint_checks = supports_pragma_foreign_key_check
+
+    @cached_property
+    def supports_stddev(self):
+        """
+        Confirm support for STDDEV and related stats functions.
+
+        SQLite supports STDDEV as an extension package; so
+        connection.ops.check_expression_support() can't unilaterally
+        rule out support for STDDEV. Manually check whether the call works.
+        """
+        with self.connection.cursor() as cursor:
+            cursor.execute('CREATE TABLE STDDEV_TEST (X INT)')
+            try:
+                cursor.execute('SELECT STDDEV(*) FROM STDDEV_TEST')
+                has_support = True
+            except utils.DatabaseError:
+                has_support = False
+            cursor.execute('DROP TABLE STDDEV_TEST')
+        return has_support
+
     supports_functions_in_partial_indexes = Database.sqlite_version_info >= (3, 15, 0)
     supports_over_clause = Database.sqlite_version_info >= (3, 25, 0)
     supports_frame_range_fixed_distance = Database.sqlite_version_info >= (3, 28, 0)

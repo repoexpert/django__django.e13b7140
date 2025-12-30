@@ -9,7 +9,6 @@ import math
 import operator
 import random
 import re
-import statistics
 import warnings
 from itertools import chain
 from sqlite3 import dbapi2 as Database
@@ -53,14 +52,6 @@ def none_guard(func):
     def wrapper(*args, **kwargs):
         return None if None in args else func(*args, **kwargs)
     return wrapper
-
-
-def list_aggregate(function):
-    """
-    Return an aggregate class that accumulates values in a list and applies
-    the provided function to the data.
-    """
-    return type('ListAggregate', (list,), {'finalize': function, 'step': list.append})
 
 
 def check_sqlite_version():
@@ -260,10 +251,6 @@ class DatabaseWrapper(BaseDatabaseWrapper):
         # Don't use the built-in RANDOM() function because it returns a value
         # in the range [2^63, 2^63 - 1] instead of [0, 1).
         conn.create_function('RAND', 0, random.random)
-        conn.create_aggregate('STDDEV_POP', 1, list_aggregate(statistics.pstdev))
-        conn.create_aggregate('STDDEV_SAMP', 1, list_aggregate(statistics.stdev))
-        conn.create_aggregate('VAR_POP', 1, list_aggregate(statistics.pvariance))
-        conn.create_aggregate('VAR_SAMP', 1, list_aggregate(statistics.variance))
         conn.execute('PRAGMA foreign_keys = ON')
         return conn
 
