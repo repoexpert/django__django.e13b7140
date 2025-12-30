@@ -291,23 +291,12 @@ class ExceptionReporter:
                 )
         from django import get_version
 
-        if self.request is None:
-            user_str = None
-        else:
-            try:
-                user_str = str(self.request.user)
-            except Exception:
-                # request.user may raise OperationalError if the database is
-                # unavailable, for example.
-                user_str = '[unable to retrieve the current user]'
-
         c = {
             'is_email': self.is_email,
             'unicode_hint': unicode_hint,
             'frames': frames,
             'request': self.request,
             'request_meta': self.filter.get_safe_request_meta(self.request),
-            'user_str': user_str,
             'filtered_POST_items': list(self.filter.get_post_parameters(self.request).items()),
             'settings': self.filter.get_safe_settings(),
             'sys_executable': sys.executable,
