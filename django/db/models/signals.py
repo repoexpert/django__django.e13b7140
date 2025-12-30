@@ -45,5 +45,5 @@ post_delete = ModelSignal(use_caching=True)
 
 m2m_changed = ModelSignal(use_caching=True)
 
-pre_migrate = Signal()
-post_migrate = Signal()
+pre_migrate = Signal(providing_args=["app_config", "verbosity", "interactive", "using"])
+post_migrate = Signal(providing_args=["app_config", "verbosity", "interactive", "using"])

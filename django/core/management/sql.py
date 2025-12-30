@@ -15,7 +15,7 @@ def sql_flush(style, connection, reset_sequences=True, allow_cascade=False):
     )
 
 
-def emit_pre_migrate_signal(verbosity, interactive, db, **kwargs):
+def emit_pre_migrate_signal(verbosity, interactive, db):
     # Emit the pre_migrate signal for every application.
     for app_config in apps.get_app_configs():
         if app_config.models_module is None:
@@ -27,12 +27,10 @@ def emit_pre_migrate_signal(verbosity, interactive, db, **kwargs):
             app_config=app_config,
             verbosity=verbosity,
             interactive=interactive,
-            using=db,
-            **kwargs
-        )
+            using=db)
 
 
-def emit_post_migrate_signal(verbosity, interactive, db, **kwargs):
+def emit_post_migrate_signal(verbosity, interactive, db):
     # Emit the post_migrate signal for every application.
     for app_config in apps.get_app_configs():
         if app_config.models_module is None:
@@ -44,6 +42,4 @@ def emit_post_migrate_signal(verbosity, interactive, db, **kwargs):
             app_config=app_config,
             verbosity=verbosity,
             interactive=interactive,
-            using=db,
-            **kwargs
-        )
+            using=db)

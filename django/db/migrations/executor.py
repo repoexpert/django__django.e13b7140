@@ -25,9 +25,9 @@ class MigrationExecutor:
         """
         plan = []
         if clean_start:
-            applied = {}
+            applied = set()
         else:
-            applied = dict(self.loader.applied_migrations)
+            applied = set(self.loader.applied_migrations)
         for target in targets:
             # If the target is (app_label, None), that means unmigrate everything
             if target[1] is None:
@@ -36,7 +36,7 @@ class MigrationExecutor:
                         for migration in self.loader.graph.backwards_plan(root):
                             if migration in applied:
                                 plan.append((self.loader.graph.nodes[migration], True))
-                                applied.pop(migration)
+                                applied.remove(migration)
             # If the migration is already applied, do backwards mode,
             # otherwise do forwards mode.
             elif target in applied:
@@ -53,35 +53,17 @@ class MigrationExecutor:
                     for migration in self.loader.graph.backwards_plan(node):
                         if migration in applied:
                             plan.append((self.loader.graph.nodes[migration], True))
-                            applied.pop(migration)
+                            applied.remove(migration)
             else:
                 for migration in self.loader.graph.forwards_plan(target):
                     if migration not in applied:
                         plan.append((self.loader.graph.nodes[migration], False))
-                        applied[migration] = self.loader.graph.nodes[migration]
+                        applied.add(migration)
         return plan
 
-    def _create_project_state(self, with_applied_migrations=False):
+    def migrate(self, targets, plan=None, fake=False, fake_initial=False):
         """
-        Create a project state including all the applications without
-        migrations and applied migrations if with_applied_migrations=True.
-        """
-        state = ProjectState(real_apps=list(self.loader.unmigrated_apps))
-        if with_applied_migrations:
-            # Create the forwards plan Django would follow on an empty database
-            full_plan = self.migration_plan(self.loader.graph.leaf_nodes(), clean_start=True)
-            applied_migrations = {
-                self.loader.graph.nodes[key] for key in self.loader.applied_migrations
-                if key in self.loader.graph.nodes
-            }
-            for migration, _ in full_plan:
-                if migration in applied_migrations:
-                    migration.mutate_state(state, preserve=False)
-        return state
-
-    def migrate(self, targets, plan=None, state=None, fake=False, fake_initial=False):
-        """
-        Migrate the database up to the given targets.
+        Migrates the database up to the given targets.
 
         Django first needs to create all project states before a migration is
         (un)applied and in a second step run all the database operations.
@@ -99,9 +81,7 @@ class MigrationExecutor:
         all_backwards = all(backwards for mig, backwards in plan)
 
         if not plan:
-            if state is None:
-                # The resulting state should include applied migrations.
-                state = self._create_project_state(with_applied_migrations=True)
+            pass  # Nothing to do for an empty plan
         elif all_forwards == all_backwards:
             # This should only happen if there's a mixed plan
             raise InvalidMigrationPlan(
@@ -111,28 +91,24 @@ class MigrationExecutor:
                 plan
             )
         elif all_forwards:
-            if state is None:
-                # The resulting state should still include applied migrations.
-                state = self._create_project_state(with_applied_migrations=True)
-            state = self._migrate_all_forwards(state, plan, full_plan, fake=fake, fake_initial=fake_initial)
+            self._migrate_all_forwards(plan, full_plan, fake=fake, fake_initial=fake_initial)
         else:
             # No need to check for `elif all_backwards` here, as that condition
             # would always evaluate to true.
-            state = self._migrate_all_backwards(plan, full_plan, fake=fake)
+            self._migrate_all_backwards(plan, full_plan, fake=fake)
 
         self.check_replacements()
 
-        return state
-
-    def _migrate_all_forwards(self, state, plan, full_plan, fake, fake_initial):
+    def _migrate_all_forwards(self, plan, full_plan, fake, fake_initial):
         """
         Take a list of 2-tuples of the form (migration instance, False) and
         apply them in the order they occur in the full_plan.
         """
         migrations_to_run = {m[0] for m in plan}
+        state = ProjectState(real_apps=list(self.loader.unmigrated_apps))
         for migration, _ in full_plan:
             if not migrations_to_run:
-                # We remove every migration that we applied from these sets so
+                # We remove every migration that we applied from this set so
                 # that we can bail out once the last migration has been applied
                 # and don't always run until the very end of the migration
                 # process.
@@ -146,8 +122,8 @@ class MigrationExecutor:
                         self.progress_callback("render_success")
                 state = self.apply_migration(state, migration, fake=fake, fake_initial=fake_initial)
                 migrations_to_run.remove(migration)
-
-        return state
+            else:
+                migration.mutate_state(state, preserve=False)
 
     def _migrate_all_backwards(self, plan, full_plan, fake):
         """
@@ -162,11 +138,7 @@ class MigrationExecutor:
         migrations_to_run = {m[0] for m in plan}
         # Holds all migration states prior to the migrations being unapplied
         states = {}
-        state = self._create_project_state()
-        applied_migrations = {
-            self.loader.graph.nodes[key] for key in self.loader.applied_migrations
-            if key in self.loader.graph.nodes
-        }
+        state = ProjectState(real_apps=list(self.loader.unmigrated_apps))
         if self.progress_callback:
             self.progress_callback("render_start")
         for migration, _ in full_plan:
@@ -184,31 +156,36 @@ class MigrationExecutor:
                 # The old state keeps as-is, we continue with the new state
                 state = migration.mutate_state(state, preserve=True)
                 migrations_to_run.remove(migration)
-            elif migration in applied_migrations:
-                # Only mutate the state if the migration is actually applied
-                # to make sure the resulting state doesn't include changes
-                # from unrelated migrations.
+            else:
                 migration.mutate_state(state, preserve=False)
         if self.progress_callback:
             self.progress_callback("render_success")
 
         for migration, _ in plan:
             self.unapply_migration(states[migration], migration, fake=fake)
-            applied_migrations.remove(migration)
 
-        # Generate the post migration state by starting from the state before
-        # the last migration is unapplied and mutating it to include all the
-        # remaining applied migrations.
-        last_unapplied_migration = plan[-1][0]
-        state = states[last_unapplied_migration]
-        for index, (migration, _) in enumerate(full_plan):
-            if migration == last_unapplied_migration:
-                for migration, _ in full_plan[index:]:
-                    if migration in applied_migrations:
-                        migration.mutate_state(state, preserve=False)
-                break
-
-        return state
+    def collect_sql(self, plan):
+        """
+        Takes a migration plan and returns a list of SQL statements to be
+        executed for that plan.
+        """
+        statements = []
+        for migration, backwards in plan:
+            with self.connection.schema_editor(collect_sql=True, atomic=migration.atomic) as schema_editor:
+                if backwards:
+                    state = self.loader.project_state(
+                        (migration.app_label, migration.name),
+                        at_end=False
+                    )
+                    migration.unapply(state, schema_editor)
+                else:
+                    state = self.loader.project_state(
+                        (migration.app_label, migration.name),
+                        at_end=True
+                    )
+                    migration.apply(state, schema_editor)
+            statements.extend(schema_editor.collected_sql)
+        return statements
 
     def apply_migration(self, state, migration, fake=False, fake_initial=False):
         """Run a migration forwards."""

@@ -4,7 +4,7 @@ Creates permissions for all installed apps that need permissions.
 import getpass
 import unicodedata
 
-from django.apps import apps as global_apps
+from django.apps import apps
 from django.contrib.auth import get_permission_codename
 from django.contrib.contenttypes.management import create_contenttypes
 from django.core import exceptions
@@ -32,7 +32,7 @@ def _get_builtin_permissions(opts):
     return perms
 
 
-def create_permissions(app_config, verbosity=2, interactive=True, using=DEFAULT_DB_ALIAS, apps=global_apps, **kwargs):
+def create_permissions(app_config, verbosity=2, interactive=True, using=DEFAULT_DB_ALIAS, **kwargs):
     if not app_config.models_module:
         return
 
@@ -41,10 +41,7 @@ def create_permissions(app_config, verbosity=2, interactive=True, using=DEFAULT_
     # 'django.contrib.contenttypes'.
     create_contenttypes(app_config, verbosity=verbosity, interactive=interactive, using=using, apps=apps, **kwargs)
 
-    app_label = app_config.label
     try:
-        app_config = apps.get_app_config(app_label)
-        ContentType = apps.get_model('contenttypes', 'ContentType')
         Permission = apps.get_model('auth', 'Permission')
     except LookupError:
         return
@@ -52,9 +49,11 @@ def create_permissions(app_config, verbosity=2, interactive=True, using=DEFAULT_
     if not router.allow_migrate_model(using, Permission):
         return
 
+    from django.contrib.contenttypes.models import ContentType
+
     # This will hold the permissions we're looking for as
     # (content_type, (codename, name))
-    searched_perms = []
+    searched_perms = list()
     # The codenames and ctypes that should exist.
     ctypes = set()
     for klass in app_config.get_models():
