@@ -981,8 +981,7 @@ def do_if(parser, token):
         token = parser.next_token()
 
     # {% endif %}
-    if token.contents != 'endif':
-        raise TemplateSyntaxError('Malformed template tag at line {}: "{}"'.format(token.lineno, token.contents))
+    assert token.contents == 'endif'
 
     return IfNode(conditions_nodelists)
 
