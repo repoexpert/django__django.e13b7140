@@ -50,21 +50,17 @@ def check_url_namespaces_unique(app_configs, **kwargs):
     return errors
 
 
-def _load_all_namespaces(resolver, parents=()):
+def _load_all_namespaces(resolver):
     """
     Recursively load all namespaces from URL patterns.
     """
     url_patterns = getattr(resolver, 'url_patterns', [])
     namespaces = [
-        ':'.join(parents + (url.namespace,)) for url in url_patterns
+        url.namespace for url in url_patterns
         if getattr(url, 'namespace', None) is not None
     ]
     for pattern in url_patterns:
-        namespace = getattr(pattern, 'namespace', None)
-        current = parents
-        if namespace is not None:
-            current += (namespace,)
-        namespaces.extend(_load_all_namespaces(pattern, current))
+        namespaces.extend(_load_all_namespaces(pattern))
     return namespaces
 
 
