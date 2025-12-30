@@ -75,7 +75,6 @@ class FieldFile(File):
             self.file = self.storage.open(self.name, mode)
         else:
             self.file.open(mode)
-        return self
     # open() doesn't alter the file's contents, but it does reset the pointer
     open.alters_data = True
 
