@@ -57,11 +57,10 @@ class TemplateCommand(BaseCommand):
 
     def handle(self, app_or_project, name, target=None, **options):
         self.app_or_project = app_or_project
-        self.a_or_an = 'an' if app_or_project == 'app' else 'a'
         self.paths_to_remove = []
         self.verbosity = options['verbosity']
 
-        self.validate_name(name)
+        self.validate_name(name, app_or_project)
 
         # if some directory is given, make sure it's nicely expanded
         if target is None:
@@ -144,10 +143,9 @@ class TemplateCommand(BaseCommand):
 
                 if os.path.exists(new_path):
                     raise CommandError(
-                        "%s already exists. Overlaying %s %s into an existing "
-                        "directory won't replace conflicting files." % (
-                            new_path, self.a_or_an, app_or_project,
-                        )
+                        "%s already exists, overlaying a project or app into "
+                        "an existing directory won't replace conflicting "
+                        "files" % new_path
                     )
 
                 # Only render the Python files, as we don't want to
@@ -208,11 +206,12 @@ class TemplateCommand(BaseCommand):
         raise CommandError("couldn't handle %s template %s." %
                            (self.app_or_project, template))
 
-    def validate_name(self, name, name_or_dir='name'):
+    def validate_name(self, name, app_or_project, name_or_dir='name'):
+        a_or_an = 'an' if app_or_project == 'app' else 'a'
         if name is None:
             raise CommandError('you must provide {an} {app} name'.format(
-                an=self.a_or_an,
-                app=self.app_or_project,
+                an=a_or_an,
+                app=app_or_project,
             ))
         # Check it's a valid directory name.
         if not name.isidentifier():
@@ -220,7 +219,7 @@ class TemplateCommand(BaseCommand):
                 "'{name}' is not a valid {app} {type}. Please make sure the "
                 "{type} is a valid identifier.".format(
                     name=name,
-                    app=self.app_or_project,
+                    app=app_or_project,
                     type=name_or_dir,
                 )
             )
@@ -235,8 +234,8 @@ class TemplateCommand(BaseCommand):
                 "module and cannot be used as {an} {app} {type}. Please try "
                 "another {type}.".format(
                     name=name,
-                    an=self.a_or_an,
-                    app=self.app_or_project,
+                    an=a_or_an,
+                    app=app_or_project,
                     type=name_or_dir,
                 )
             )
