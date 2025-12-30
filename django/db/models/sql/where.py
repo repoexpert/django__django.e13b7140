@@ -162,25 +162,24 @@ class WhereNode(tree.Node):
     def copy(self):
         return self.clone()
 
-    @classmethod
-    def _contains_aggregate(cls, obj):
-        if isinstance(obj, tree.Node):
-            return any(cls._contains_aggregate(c) for c in obj.children)
-        return obj.contains_aggregate
-
     @cached_property
     def contains_aggregate(self):
-        return self._contains_aggregate(self)
+        def _contains_aggregate(obj):
+            if not isinstance(obj, tree.Node):
+                return getattr(obj.lhs, 'contains_aggregate', False) or getattr(obj.rhs, 'contains_aggregate', False)
+            return any(_contains_aggregate(c) for c in obj.children)
 
-    @classmethod
-    def _contains_over_clause(cls, obj):
-        if isinstance(obj, tree.Node):
-            return any(cls._contains_over_clause(c) for c in obj.children)
-        return obj.contains_over_clause
+        return _contains_aggregate(self)
 
-    @cached_property
-    def contains_over_clause(self):
-        return self._contains_over_clause(self)
+    def refs_field(self, aggregate_types, field_types):
+        def _refs_field(obj, aggregate_types, field_types):
+            if not isinstance(obj, tree.Node):
+                if hasattr(obj.rhs, 'refs_field'):
+                    return obj.rhs.refs_field(aggregate_types, field_types)
+                return False
+            return any(_refs_field(c, aggregate_types, field_types) for c in obj.children)
+
+        return _refs_field(self, aggregate_types, field_types)
 
     @property
     def is_summary(self):
