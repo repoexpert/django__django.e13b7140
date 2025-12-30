@@ -1150,7 +1150,7 @@ class Query(BaseExpression):
         """Raise an error if expression cannot be used in a WHERE clause."""
         if (
             hasattr(expression, 'resolve_expression') and
-            not getattr(expression, 'filterable', True)
+            not getattr(expression, 'filterable', 'True')
         ):
             raise NotSupportedError(
                 expression.__class__.__name__ + ' is disallowed in the filter '
@@ -1227,7 +1227,7 @@ class Query(BaseExpression):
 
     def build_filter(self, filter_expr, branch_negated=False, current_negated=False,
                      can_reuse=None, allow_joins=True, split_subq=True,
-                     reuse_with_filtered_relation=False, check_filterable=True):
+                     reuse_with_filtered_relation=False):
         """
         Build a WhereNode for a single filter clause but don't add it
         to this Query. Query.add_q() will then add this filter to the where
@@ -1266,7 +1266,6 @@ class Query(BaseExpression):
                 used_aliases=can_reuse,
                 allow_joins=allow_joins,
                 split_subq=split_subq,
-                check_filterable=check_filterable,
             )
         if hasattr(filter_expr, 'resolve_expression'):
             if not getattr(filter_expr, 'conditional', False):
@@ -1282,8 +1281,7 @@ class Query(BaseExpression):
             raise FieldError("Cannot parse keyword query %r" % arg)
         lookups, parts, reffed_expression = self.solve_lookup_type(arg)
 
-        if check_filterable:
-            self.check_filterable(reffed_expression)
+        self.check_filterable(reffed_expression)
 
         if not allow_joins and len(parts) > 1:
             raise FieldError("Joined field references are not permitted in this query")
@@ -1292,8 +1290,7 @@ class Query(BaseExpression):
         value = self.resolve_lookup_value(value, can_reuse, allow_joins)
         used_joins = {k for k, v in self.alias_refcount.items() if v > pre_joins.get(k, 0)}
 
-        if check_filterable:
-            self.check_filterable(value)
+        self.check_filterable(value)
 
         clause = self.where_class()
         if reffed_expression:
@@ -1396,8 +1393,7 @@ class Query(BaseExpression):
         return self.build_filter(filter_expr, allow_joins=False)[0]
 
     def _add_q(self, q_object, used_aliases, branch_negated=False,
-               current_negated=False, allow_joins=True, split_subq=True,
-               check_filterable=True):
+               current_negated=False, allow_joins=True, split_subq=True):
         """Add a Q-object to the current filter."""
         connector = q_object.connector
         current_negated = current_negated ^ q_object.negated
@@ -1409,7 +1405,7 @@ class Query(BaseExpression):
             child_clause, needed_inner = self.build_filter(
                 child, can_reuse=used_aliases, branch_negated=branch_negated,
                 current_negated=current_negated, allow_joins=allow_joins,
-                split_subq=split_subq, check_filterable=check_filterable,
+                split_subq=split_subq,
             )
             joinpromoter.add_votes(needed_inner)
             if child_clause:
