@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.forms import Form
 from django.forms.fields import BooleanField, IntegerField
 from django.forms.utils import ErrorList
-from django.forms.widgets import HiddenInput, NumberInput
+from django.forms.widgets import HiddenInput
 from django.utils.functional import cached_property
 from django.utils.html import html_safe
 from django.utils.safestring import mark_safe
@@ -55,7 +55,6 @@ class BaseFormSet:
     """
     A collection of instances of the same Form class.
     """
-    ordering_widget = NumberInput
     default_error_messages = {
         'missing_management_form': _(
             'ManagementForm data is missing or has been tampered with. Missing fields: '
@@ -283,10 +282,6 @@ class BaseFormSet:
     def get_default_prefix(cls):
         return 'form'
 
-    @classmethod
-    def get_ordering_widget(cls):
-        return cls.ordering_widget
-
     def non_form_errors(self):
         """
         Return an ErrorList of errors that aren't associated with a particular
@@ -401,19 +396,10 @@ class BaseFormSet:
         if self.can_order:
             # Only pre-fill the ordering field for initial forms.
             if index is not None and index < initial_form_count:
-                form.fields[ORDERING_FIELD_NAME] = IntegerField(
-                    label=_('Order'),
-                    initial=index + 1,
-                    required=False,
-                    widget=self.get_ordering_widget(),
-                )
+                form.fields[ORDERING_FIELD_NAME] = IntegerField(label=_('Order'), initial=index + 1, required=False)
             else:
-                form.fields[ORDERING_FIELD_NAME] = IntegerField(
-                    label=_('Order'),
-                    required=False,
-                    widget=self.get_ordering_widget(),
-                )
-        if self.can_delete and (self.can_delete_extra or index < initial_form_count):
+                form.fields[ORDERING_FIELD_NAME] = IntegerField(label=_('Order'), required=False)
+        if self.can_delete:
             form.fields[DELETION_FIELD_NAME] = BooleanField(label=_('Delete'), required=False)
 
     def add_prefix(self, index):
