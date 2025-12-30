@@ -12,15 +12,10 @@ class FormMixin(ContextMixin):
     initial = {}
     form_class = None
     success_url = None
-    prefix = None
 
     def get_initial(self):
         """Return the initial data to use for forms on this view."""
         return self.initial.copy()
-
-    def get_prefix(self):
-        """Return the prefix to use for forms."""
-        return self.prefix
 
     def get_form_class(self):
         """Return the form class to use."""
@@ -34,10 +29,7 @@ class FormMixin(ContextMixin):
 
     def get_form_kwargs(self):
         """Return the keyword arguments for instantiating the form."""
-        kwargs = {
-            'initial': self.get_initial(),
-            'prefix': self.get_prefix(),
-        }
+        kwargs = {'initial': self.get_initial()}
 
         if self.request.method in ('POST', 'PUT'):
             kwargs.update({
