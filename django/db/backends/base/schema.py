@@ -1193,27 +1193,12 @@ class BaseDatabaseSchemaEditor:
         ):
             return None
 
-        def create_unique_name(*args, **kwargs):
-            return self.quote_name(self._create_index_name(*args, **kwargs))
-
-        table = Table(model._meta.db_table, self.quote_name)
-        if name is None:
-            name = IndexName(model._meta.db_table, columns, '_uniq', create_unique_name)
-        else:
-            name = self.quote_name(name)
-        columns = self._index_columns(table, columns, col_suffixes=(), opclasses=opclasses)
-        if condition or include or opclasses:
-            sql = self.sql_create_unique_index
-        else:
-            sql = self.sql_create_unique
+        table = model._meta.db_table
         return Statement(
-            sql,
-            table=table,
-            name=name,
-            columns=columns,
-            condition=self._index_condition_sql(condition),
-            deferrable=self._deferrable_constraint_sql(deferrable),
-            include=self._index_include_sql(model, include),
+            self.sql_create_unique,
+            table=Table(table, self.quote_name),
+            name=IndexName(table, columns, '_uniq', self._create_index_name),
+            columns=Columns(table, columns, self.quote_name),
         )
 
     def _delete_unique_sql(
