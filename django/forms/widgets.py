@@ -606,7 +606,7 @@ class ChoiceWidget(Widget):
 
             for subvalue, sublabel in choices:
                 selected = (
-                    str(subvalue) in value and
+                    subvalue in value and
                     (not has_selected or self.allow_multiple_selected)
                 )
                 has_selected |= selected
