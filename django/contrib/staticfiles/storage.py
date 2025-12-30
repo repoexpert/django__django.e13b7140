@@ -62,7 +62,7 @@ class HashedFilesMixin:
                     pattern, template = pattern
                 else:
                     template = self.default_template
-                compiled = re.compile(pattern, re.IGNORECASE)
+                compiled = re.compile(pattern)
                 self._patterns.setdefault(extension, []).append((compiled, template))
 
     def file_hash(self, name, content=None):
