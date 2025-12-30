@@ -60,7 +60,6 @@ def subclass_exception(name, bases, module, attached_to):
     """
     return type(name, bases, {
         '__module__': module,
-        '__qualname__': '%s.%s' % (attached_to.__qualname__, name),
     })
 
 
