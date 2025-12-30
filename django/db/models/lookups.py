@@ -9,7 +9,6 @@ from django.db.models.fields import (
     CharField, DateTimeField, Field, IntegerField, UUIDField,
 )
 from django.db.models.query_utils import RegisterLookupMixin
-from django.utils.datastructures import OrderedSet
 from django.utils.deprecation import RemovedInDjango40Warning
 from django.utils.functional import cached_property
 from django.utils.hashable import make_hashable
@@ -383,7 +382,7 @@ class In(FieldGetDbPrepValueIterableMixin, BuiltinLookup):
         if self.rhs_is_direct_value():
             # Remove None from the list as NULL is never equal to anything.
             try:
-                rhs = OrderedSet(self.rhs)
+                rhs = set(self.rhs)
                 rhs.discard(None)
             except TypeError:  # Unhashable items in self.rhs
                 rhs = [r for r in self.rhs if r is not None]
