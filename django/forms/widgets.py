@@ -776,11 +776,6 @@ class CheckboxSelectMultiple(ChoiceWidget):
         # require all checkboxes to be checked instead of at least one.
         return False
 
-    def value_omitted_from_data(self, data, files, name):
-        # HTML checkboxes don't appear in POST data if not checked, so it's
-        # never known if the value is actually omitted.
-        return False
-
     def id_for_label(self, id_, index=None):
         """
         Don't include for="field_0" in <label> because clicking such a label
