@@ -106,18 +106,23 @@ def intword(value):
     except (TypeError, ValueError):
         return value
 
-    abs_value = abs(value)
-    if abs_value < 1000000:
+    if value < 1000000:
         return value
 
-    for exponent, converter in intword_converters:
+    def _check_for_i18n(value, float_formatted, string_formatted):
+        """
+        Use the i18n enabled defaultfilters.floatformat if possible
+        """
+        if '.' in float_formatted:
+            return string_formatted
+        return defaultfilters.floatformat(value, 1)
+
+    for exponent, converters in intword_converters:
         large_number = 10 ** exponent
-        if abs_value < large_number * 1000:
+        if value < large_number * 1000:
             new_value = value / large_number
             rounded_value = round_away_from_one(new_value)
-            return converter(abs(rounded_value)) % {
-                'value': defaultfilters.floatformat(new_value, 1),
-            }
+            return _check_for_i18n(new_value, *converters(rounded_value))
     return value
 
 
