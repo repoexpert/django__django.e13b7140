@@ -521,7 +521,7 @@ class Model(metaclass=ModelBase):
         return '<%s: %s>' % (self.__class__.__name__, self)
 
     def __str__(self):
-        return '%s object (%s)' % (self.__class__.__name__, self.pk)
+        return '%s object' % self.__class__.__name__
 
     def __eq__(self, other):
         if not isinstance(other, Model):
