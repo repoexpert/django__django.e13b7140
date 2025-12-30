@@ -132,7 +132,7 @@ class MigrationLoader:
                 )
 
     def get_migration(self, app_label, name_prefix):
-        """Return the named migration or raise NodeNotFoundError."""
+        """Return the named migration or raise KeyError."""
         return self.graph.nodes[app_label, name_prefix]
 
     def get_migration_by_prefix(self, app_label, name_prefix):
@@ -172,7 +172,7 @@ class MigrationLoader:
             try:
                 if key[1] == "__first__":
                     return self.graph.root_nodes(key[0])[0]
-                else:  # "__latest__"
+                else:
                     return self.graph.leaf_nodes(key[0])[0]
             except IndexError:
                 if self.ignore_no_migrations:
@@ -255,34 +255,7 @@ class MigrationLoader:
                     # dependencies to it (#25945).
                     self.graph.remove_replacement_node(key, migration.replaces)
         # Ensure the graph is consistent.
-        try:
-            self.graph.validate_consistency()
-        except NodeNotFoundError as exc:
-            # Check if the missing node could have been replaced by any squash
-            # migration but wasn't because the squash migration was partially
-            # applied before. In that case raise a more understandable exception
-            # (#23556).
-            # Get reverse replacements.
-            reverse_replacements = {}
-            for key, migration in self.replacements.items():
-                for replaced in migration.replaces:
-                    reverse_replacements.setdefault(replaced, set()).add(key)
-            # Try to reraise exception with more detail.
-            if exc.node in reverse_replacements:
-                candidates = reverse_replacements.get(exc.node, set())
-                is_replaced = any(candidate in self.graph.nodes for candidate in candidates)
-                if not is_replaced:
-                    tries = ', '.join('%s.%s' % c for c in candidates)
-                    raise NodeNotFoundError(
-                        "Migration {0} depends on nonexistent node ('{1}', '{2}'). "
-                        "Django tried to replace migration {1}.{2} with any of [{3}] "
-                        "but wasn't able to because some of the replaced migrations "
-                        "are already applied.".format(
-                            exc.origin, exc.node[0], exc.node[1], tries
-                        ),
-                        exc.node
-                    ) from exc
-            raise
+        self.graph.validate_consistency()
         self.graph.ensure_not_cyclic()
 
     def check_consistent_history(self, connection):

@@ -55,7 +55,7 @@ class DummyNode(Node):
         self.error_message = error_message
 
     def raise_error(self):
-        raise NodeNotFoundError(self.error_message, self.key, origin=self.origin)
+        raise KeyError(self.error_message)
 
 
 class MigrationGraph:
@@ -201,7 +201,7 @@ class MigrationGraph:
         follow if applying the migrations to a database.
         """
         if target not in self.nodes:
-            raise NodeNotFoundError("Node %r not a valid node" % (target,), target)
+            raise ValueError("Node %r not a valid node" % (target,))
         return self.iterative_dfs(self.node_map[target])
 
     def backwards_plan(self, target):
@@ -211,7 +211,7 @@ class MigrationGraph:
         would follow if removing the migrations from a database.
         """
         if target not in self.nodes:
-            raise NodeNotFoundError("Node %r not a valid node" % (target,), target)
+            raise ValueError("Node %r not a valid node" % (target,))
         return self.iterative_dfs(self.node_map[target], forwards=False)
 
     def iterative_dfs(self, start, forwards=True):
