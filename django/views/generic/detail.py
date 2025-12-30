@@ -57,23 +57,19 @@ class SingleObjectMixin(ContextMixin):
 
     def get_queryset(self):
         """
-        Return the `QuerySet` that will be used to look up the object.
-
-        This method is called by the default implementation of get_object() and
-        may not be called if get_object() is overridden.
+        Get the queryset to look an object up against. May not be called if
+        `get_object` is overridden.
         """
         if self.queryset is None:
             if self.model:
                 return self.model._default_manager.all()
             else:
-                raise ImproperlyConfigured(
-                    "%(cls)s is missing a QuerySet. Define "
-                    "%(cls)s.model, %(cls)s.queryset, or override "
-                    "%(cls)s.get_queryset()." % {
-                        'cls': self.__class__.__name__
-                    }
-                )
-        return self.queryset.all()
+                raise ImproperlyConfigured("%(cls)s is missing a queryset. Define "
+                                           "%(cls)s.model, %(cls)s.queryset, or override "
+                                           "%(cls)s.get_queryset()." % {
+                                                'cls': self.__class__.__name__
+                                        })
+        return self.queryset._clone()
 
     def get_slug_field(self):
         """Get the name of a slug field to be used to look up by slug."""
