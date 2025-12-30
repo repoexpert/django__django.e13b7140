@@ -202,7 +202,7 @@ class RemoteUserBackend(ModelBackend):
                 UserModel.USERNAME_FIELD: username
             })
             if created:
-                user = self.configure_user(request, user)
+                user = self.configure_user(user)
         else:
             try:
                 user = UserModel._default_manager.get_by_natural_key(username)
@@ -219,7 +219,7 @@ class RemoteUserBackend(ModelBackend):
         """
         return username
 
-    def configure_user(self, request, user):
+    def configure_user(self, user):
         """
         Configure a user after creation and return the updated user.
 
