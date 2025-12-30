@@ -5,7 +5,7 @@ from weakref import WeakSet
 from django.apps import apps
 from django.contrib.admin import ModelAdmin, actions
 from django.contrib.auth import REDIRECT_FIELD_NAME
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db.models.base import ModelBase
 from django.http import Http404, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -421,6 +421,8 @@ class AdminSite:
 
             has_module_perms = model_admin.has_module_permission(request)
             if not has_module_perms:
+                if label:
+                    raise PermissionDenied
                 continue
 
             perms = model_admin.get_model_perms(request)
