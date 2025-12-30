@@ -554,55 +554,74 @@ class YearLookup(Lookup):
             bounds = connection.ops.year_lookup_bounds_for_date_field(year)
         return bounds
 
-    def as_sql(self, compiler, connection):
-        # Avoid the extract operation if the rhs is a direct value to allow
-        # indexes to be used.
-        if self.rhs_is_direct_value():
-            # Skip the extract part by directly using the originating field,
-            # that is self.lhs.lhs.
-            lhs_sql, params = self.process_lhs(compiler, connection, self.lhs.lhs)
-            rhs_sql, _ = self.process_rhs(compiler, connection)
-            rhs_sql = self.get_direct_rhs_sql(connection, rhs_sql)
-            start, finish = self.year_lookup_bounds(connection, self.rhs)
-            params.extend(self.get_bound_params(start, finish))
-            return '%s %s' % (lhs_sql, rhs_sql), params
-        return super().as_sql(compiler, connection)
 
-    def get_direct_rhs_sql(self, connection, rhs):
+class YearComparisonLookup(YearLookup):
+    def as_sql(self, compiler, connection):
+        # We will need to skip the extract part and instead go
+        # directly with the originating field, that is self.lhs.lhs.
+        lhs_sql, params = self.process_lhs(compiler, connection, self.lhs.lhs)
+        rhs_sql, rhs_params = self.process_rhs(compiler, connection)
+        rhs_sql = self.get_rhs_op(connection, rhs_sql)
+        start, finish = self.year_lookup_bounds(connection, rhs_params[0])
+        params.append(self.get_bound(start, finish))
+        return '%s %s' % (lhs_sql, rhs_sql), params
+
+    def get_rhs_op(self, connection, rhs):
         return connection.operators[self.lookup_name] % rhs
 
-    def get_bound_params(self, start, finish):
+    def get_bound(self, start, finish):
         raise NotImplementedError(
-            'subclasses of YearLookup must provide a get_bound_params() method'
+            'subclasses of YearComparisonLookup must provide a get_bound() method'
         )
 
 
 class YearExact(YearLookup, Exact):
-    def get_direct_rhs_sql(self, connection, rhs):
-        return 'BETWEEN %s AND %s'
+    lookup_name = 'exact'
 
-    def get_bound_params(self, start, finish):
-        return (start, finish)
-
-
-class YearGt(YearLookup, GreaterThan):
-    def get_bound_params(self, start, finish):
-        return (finish,)
-
-
-class YearGte(YearLookup, GreaterThanOrEqual):
-    def get_bound_params(self, start, finish):
-        return (start,)
-
-
-class YearLt(YearLookup, LessThan):
-    def get_bound_params(self, start, finish):
-        return (start,)
+    def as_sql(self, compiler, connection):
+        # We will need to skip the extract part and instead go
+        # directly with the originating field, that is self.lhs.lhs.
+        lhs_sql, params = self.process_lhs(compiler, connection, self.lhs.lhs)
+        rhs_sql, rhs_params = self.process_rhs(compiler, connection)
+        try:
+            # Check that rhs_params[0] exists (IndexError),
+            # it isn't None (TypeError), and is a number (ValueError)
+            int(rhs_params[0])
+        except (IndexError, TypeError, ValueError):
+            # Can't determine the bounds before executing the query, so skip
+            # optimizations by falling back to a standard exact comparison.
+            return super().as_sql(compiler, connection)
+        bounds = self.year_lookup_bounds(connection, rhs_params[0])
+        params.extend(bounds)
+        return '%s BETWEEN %%s AND %%s' % lhs_sql, params
 
 
-class YearLte(YearLookup, LessThanOrEqual):
-    def get_bound_params(self, start, finish):
-        return (finish,)
+class YearGt(YearComparisonLookup):
+    lookup_name = 'gt'
+
+    def get_bound(self, start, finish):
+        return finish
+
+
+class YearGte(YearComparisonLookup):
+    lookup_name = 'gte'
+
+    def get_bound(self, start, finish):
+        return start
+
+
+class YearLt(YearComparisonLookup):
+    lookup_name = 'lt'
+
+    def get_bound(self, start, finish):
+        return start
+
+
+class YearLte(YearComparisonLookup):
+    lookup_name = 'lte'
+
+    def get_bound(self, start, finish):
+        return finish
 
 
 class UUIDTextMixin:
