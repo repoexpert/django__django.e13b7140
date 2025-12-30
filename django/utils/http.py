@@ -14,6 +14,7 @@ from urllib.parse import (
 
 from django.utils.datastructures import MultiValueDict
 from django.utils.deprecation import RemovedInDjango40Warning
+from django.utils.encoding import force_bytes
 from django.utils.functional import keep_lazy_text
 from django.utils.regex_helper import _lazy_re_compile
 
@@ -234,10 +235,10 @@ def int_to_base36(i):
 
 def urlsafe_base64_encode(s):
     """
-    Encode a bytestring to a base64 string for use in URLs. Strip any trailing
-    equal signs.
+    Encode a bytestring in base64 for use in URLs. Strip any trailing equal
+    signs.
     """
-    return base64.urlsafe_b64encode(s).rstrip(b'\n=').decode('ascii')
+    return base64.urlsafe_b64encode(s).rstrip(b'\n=')
 
 
 def urlsafe_base64_decode(s):
@@ -245,7 +246,7 @@ def urlsafe_base64_decode(s):
     Decode a base64 encoded string. Add back any trailing equal signs that
     might have been stripped.
     """
-    s = s.encode()
+    s = force_bytes(s)
     try:
         return base64.urlsafe_b64decode(s.ljust(len(s) + len(s) % 4, b'='))
     except (LookupError, BinasciiError) as e:
