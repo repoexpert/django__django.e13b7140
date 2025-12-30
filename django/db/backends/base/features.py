@@ -272,10 +272,6 @@ class BaseDatabaseFeatures:
     # INSERT?
     supports_ignore_conflicts = True
 
-    # Does this backend require casting the results of CASE expressions used
-    # in UPDATE statements to ensure the expression has the correct type?
-    requires_casted_case_in_updates = False
-
     # Does the backend support partial indexes (CREATE INDEX ... WHERE ...)?
     supports_partial_indexes = True
     supports_functions_in_partial_indexes = True
