@@ -931,9 +931,7 @@ class SQLCompiler:
                 get_related_klass_infos(klass_info, next_klass_infos)
 
             def local_setter(obj, from_obj):
-                # Set a reverse fk object when relation is non-empty.
-                if from_obj:
-                    f.remote_field.set_cached_value(from_obj, obj)
+                f.remote_field.set_cached_value(from_obj, obj)
 
             def remote_setter(name, obj, from_obj):
                 setattr(from_obj, name, obj)
