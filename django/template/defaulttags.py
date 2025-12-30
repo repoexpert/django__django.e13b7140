@@ -487,9 +487,9 @@ class WidthRatioNode(Node):
             ratio = (value / max_value) * max_width
             result = str(round(ratio))
         except ZeroDivisionError:
-            result = '0'
+            return '0'
         except (ValueError, TypeError, OverflowError):
-            result = ''
+            return ''
 
         if self.asvar:
             context[self.asvar] = result
