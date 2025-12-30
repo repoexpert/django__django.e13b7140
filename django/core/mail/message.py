@@ -117,7 +117,7 @@ def sanitize_address(addr, encoding):
 
 
 class MIMEMixin:
-    def as_string(self, unixfrom=False, linesep='\n'):
+    def as_string(self, unixfrom=False):
         """Return the entire formatted message as a string.
         Optional `unixfrom' when True, means include the Unix From_ envelope
         header.
@@ -125,23 +125,22 @@ class MIMEMixin:
         This overrides the default as_string() implementation to not mangle
         lines that begin with 'From '. See bug #13433 for details.
         """
-        fp = StringIO()
-        g = generator.Generator(fp, mangle_from_=False)
-        g.flatten(self, unixfrom=unixfrom, linesep=linesep)
-        return fp.getvalue()
-
-    def as_bytes(self, unixfrom=False, linesep='\n'):
-        """Return the entire formatted message as bytes.
-        Optional `unixfrom' when True, means include the Unix From_ envelope
-        header.
-
-        This overrides the default as_bytes() implementation to not mangle
-        lines that begin with 'From '. See bug #13433 for details.
-        """
-        fp = BytesIO()
-        g = generator.BytesGenerator(fp, mangle_from_=False)
-        g.flatten(self, unixfrom=unixfrom, linesep=linesep)
-        return fp.getvalue()
+        # Using a normal Generator on python 3 will yield a string, which will
+        # get base64 encoded in some cases to ensure that it's always convertable
+        # to ascii. We don't want base64 encoded emails, so we use a BytesGenertor
+        # which will do the right thing and then decode according to our known
+        # encoding. See #21093 and #3472 for details.
+        if six.PY3 and sys.version_info >= (3, 3, 3):
+            fp = six.BytesIO()
+            g = generator.BytesGenerator(fp, mangle_from_=False)
+            g.flatten(self, unixfrom=unixfrom)
+            encoding = self.get_charset().get_output_charset() if self.get_charset() else 'utf-8'
+            return fp.getvalue().decode(encoding)
+        else:
+            fp = six.StringIO()
+            g = generator.Generator(fp, mangle_from_=False)
+            g.flatten(self, unixfrom=unixfrom)
+            return fp.getvalue()
 
 
 class SafeMIMEMessage(MIMEMixin, MIMEMessage):
