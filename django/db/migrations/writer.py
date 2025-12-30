@@ -1,4 +1,3 @@
-
 import os
 import re
 from importlib import import_module
@@ -166,7 +165,7 @@ class MigrationWriter:
         # If models import exists, merge it with migrations import.
         if "from django.db import models" in imports:
             imports.discard("from django.db import models")
-            imports.add("from django.db import migrations, models")
+            imports.add("from django.db import models, migrations")
         else:
             imports.add("from django.db import migrations")
 
