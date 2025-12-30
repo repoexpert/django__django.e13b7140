@@ -110,7 +110,7 @@ class ModelFormMixin(FormMixin, SingleObjectMixin):
     def get_success_url(self):
         """Return the URL to redirect to after processing a valid form."""
         if self.success_url:
-            url = self.success_url.format(**self.object.__dict__)
+            url = self.success_url % self.object.__dict__
         else:
             try:
                 url = self.object.get_absolute_url()
@@ -219,7 +219,7 @@ class DeletionMixin:
 
     def get_success_url(self):
         if self.success_url:
-            return self.success_url.format(**self.object.__dict__)
+            return self.success_url % self.object.__dict__
         else:
             raise ImproperlyConfigured(
                 "No URL to redirect to. Provide a success_url.")
