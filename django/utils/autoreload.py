@@ -134,7 +134,7 @@ def iter_modules_and_files(modules, extra_files):
             if hasattr(module, '__file__'):
                 sys_file_paths.append(module.__file__)
             continue
-        if getattr(module, '__spec__', None) is None:
+        if module.__spec__ is None:
             continue
         spec = module.__spec__
         # Modules could be loaded from places without a concrete location. If
