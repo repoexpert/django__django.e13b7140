@@ -300,7 +300,7 @@ class QuerySet:
             return self._result_cache[k]
 
         if isinstance(k, slice):
-            qs = self._chain()
+            qs = self._clone()
             if k.start is not None:
                 start = int(k.start)
             else:
@@ -312,7 +312,7 @@ class QuerySet:
             qs.query.set_limits(start, stop)
             return list(qs)[::k.step] if k.step else qs
 
-        qs = self._chain()
+        qs = self._clone()
         qs.query.set_limits(k, k + 1)
         qs._fetch_all()
         return qs._result_cache[0]
@@ -326,7 +326,7 @@ class QuerySet:
             return other
         if isinstance(self, EmptyQuerySet):
             return self
-        combined = self._chain()
+        combined = self._clone()
         combined._merge_known_related_objects(other)
         combined.query.combine(other.query, sql.AND)
         return combined
@@ -338,7 +338,7 @@ class QuerySet:
         if isinstance(other, EmptyQuerySet):
             return self
         query = self if self.query.can_filter() else self.model._base_manager.filter(pk__in=self.values('pk'))
-        combined = query._chain()
+        combined = query._clone()
         combined._merge_known_related_objects(other)
         if not other.query.can_filter():
             other = other.model._base_manager.filter(pk__in=other.values('pk'))
@@ -383,7 +383,7 @@ class QuerySet:
                 raise TypeError("Complex aggregates require an alias")
             kwargs[arg.default_alias] = arg
 
-        query = self.query.chain()
+        query = self.query.clone()
         for (alias, aggregate_expr) in kwargs.items():
             query.add_annotation(aggregate_expr, alias, is_summary=True)
             annotation = query.annotations[alias]
@@ -421,7 +421,7 @@ class QuerySet:
                 'Calling QuerySet.get(...) with filters after %s() is not '
                 'supported.' % self.query.combinator
             )
-        clone = self._chain() if self.query.combinator else self.filter(*args, **kwargs)
+        clone = self._clone() if self.query.combinator else self.filter(*args, **kwargs)
         if self.query.can_filter() and not self.query.distinct_fields:
             clone = clone.order_by()
         limit = None
@@ -657,7 +657,7 @@ class QuerySet:
 
         assert not self.query.is_sliced, \
             "Cannot change a query once a slice has been taken."
-        obj = self._chain()
+        obj = self._clone()
         obj.query.set_limits(high=1)
         obj.query.clear_ordering(force_empty=True)
         obj.query.add_ordering(*order_by)
@@ -715,7 +715,7 @@ class QuerySet:
             else:
                 qs = self.filter(**{filter_key: id_list}).order_by()
         else:
-            qs = self._chain()
+            qs = self._clone()
         return {getattr(obj, field_name): obj for obj in qs}
 
     def delete(self):
@@ -727,7 +727,7 @@ class QuerySet:
         if self._fields is not None:
             raise TypeError("Cannot call delete() after .values() or .values_list()")
 
-        del_query = self._chain()
+        del_query = self._clone()
 
         # The delete is actually 2 queries - one to find related objects,
         # and one to delete. Make sure that the discovery of related
@@ -773,7 +773,7 @@ class QuerySet:
         assert not self.query.is_sliced, \
             "Cannot update a query once a slice has been taken."
         self._for_write = True
-        query = self.query.chain(sql.UpdateQuery)
+        query = self.query.clone(sql.UpdateQuery)
         query.add_update_values(kwargs)
         # Clear any annotations so that they won't be present in subqueries.
         query.annotations = {}
@@ -792,7 +792,7 @@ class QuerySet:
         """
         assert not self.query.is_sliced, \
             "Cannot update a query once a slice has been taken."
-        query = self.query.chain(sql.UpdateQuery)
+        query = self.query.clone(sql.UpdateQuery)
         query.add_update_fields(values)
         # Clear any annotations so that they won't be present in subqueries.
         query.annotations = {}
@@ -826,7 +826,7 @@ class QuerySet:
         return qs
 
     def _values(self, *fields, **expressions):
-        clone = self._chain()
+        clone = self._clone()
         if expressions:
             clone = clone.annotate(**expressions)
         clone._fields = fields
@@ -915,7 +915,7 @@ class QuerySet:
 
     def none(self):
         """Return an empty QuerySet."""
-        clone = self._chain()
+        clone = self._clone()
         clone.query.set_empty()
         return clone
 
@@ -928,7 +928,7 @@ class QuerySet:
         Return a new QuerySet that is a copy of the current one. This allows a
         QuerySet to proxy for a model manager in some cases.
         """
-        return self._chain()
+        return self._clone()
 
     def filter(self, *args, **kwargs):
         """
@@ -951,7 +951,7 @@ class QuerySet:
             assert not self.query.is_sliced, \
                 "Cannot filter a query once a slice has been taken."
 
-        clone = self._chain()
+        clone = self._clone()
         if self._defer_next_filter:
             self._defer_next_filter = False
             clone._deferred_filter = negate, args, kwargs
@@ -976,7 +976,7 @@ class QuerySet:
         and usually it will be more natural to use other methods.
         """
         if isinstance(filter_obj, Q):
-            clone = self._chain()
+            clone = self._clone()
             clone.query.add_q(filter_obj)
             return clone
         else:
@@ -984,7 +984,7 @@ class QuerySet:
 
     def _combinator_query(self, combinator, *other_qs, all=False):
         # Clone the query to inherit the select list and everything
-        clone = self._chain()
+        clone = self._clone()
         # Clear limits and ordering so they can be reapplied
         clone.query.clear_ordering(True)
         clone.query.clear_limits()
@@ -1026,7 +1026,7 @@ class QuerySet:
         """
         if nowait and skip_locked:
             raise ValueError('The nowait option cannot be used with skip_locked.')
-        obj = self._chain()
+        obj = self._clone()
         obj._for_write = True
         obj.query.select_for_update = True
         obj.query.select_for_update_nowait = nowait
@@ -1048,7 +1048,7 @@ class QuerySet:
         if self._fields is not None:
             raise TypeError("Cannot call select_related() after .values() or .values_list()")
 
-        obj = self._chain()
+        obj = self._clone()
         if fields == (None,):
             obj.query.select_related = False
         elif fields:
@@ -1067,7 +1067,7 @@ class QuerySet:
         prefetch lookups. If prefetch_related(None) is called, clear the list.
         """
         self._not_support_combined_queries('prefetch_related')
-        clone = self._chain()
+        clone = self._clone()
         if lookups == (None,):
             clone._prefetch_related_lookups = ()
         else:
@@ -1110,7 +1110,7 @@ class QuerySet:
             annotations[arg.default_alias] = arg
         annotations.update(kwargs)
 
-        clone = self._chain()
+        clone = self._clone()
         names = self._fields
         if names is None:
             names = set(chain.from_iterable(
@@ -1142,7 +1142,7 @@ class QuerySet:
         """Return a new QuerySet instance with the ordering changed."""
         assert not self.query.is_sliced, \
             "Cannot reorder a query once a slice has been taken."
-        obj = self._chain()
+        obj = self._clone()
         obj.query.clear_ordering(force_empty=False)
         obj.query.add_ordering(*field_names)
         return obj
@@ -1154,7 +1154,7 @@ class QuerySet:
         self._not_support_combined_queries('distinct')
         assert not self.query.is_sliced, \
             "Cannot create distinct fields once a slice has been taken."
-        obj = self._chain()
+        obj = self._clone()
         obj.query.add_distinct_fields(*field_names)
         return obj
 
@@ -1164,7 +1164,7 @@ class QuerySet:
         self._not_support_combined_queries('extra')
         assert not self.query.is_sliced, \
             "Cannot change a query once a slice has been taken"
-        clone = self._chain()
+        clone = self._clone()
         clone.query.add_extra(select, select_params, where, params, tables, order_by)
         return clone
 
@@ -1172,7 +1172,7 @@ class QuerySet:
         """Reverse the ordering of the QuerySet."""
         if self.query.is_sliced:
             raise TypeError('Cannot reverse a query once a slice has been taken.')
-        clone = self._chain()
+        clone = self._clone()
         clone.query.standard_ordering = not clone.query.standard_ordering
         return clone
 
@@ -1186,7 +1186,7 @@ class QuerySet:
         self._not_support_combined_queries('defer')
         if self._fields is not None:
             raise TypeError("Cannot call defer() after .values() or .values_list()")
-        clone = self._chain()
+        clone = self._clone()
         if fields == (None,):
             clone.query.clear_deferred_loading()
         else:
@@ -1210,13 +1210,13 @@ class QuerySet:
             field = field.split(LOOKUP_SEP, 1)[0]
             if field in self.query._filtered_relations:
                 raise ValueError('only() is not supported with FilteredRelation.')
-        clone = self._chain()
+        clone = self._clone()
         clone.query.add_immediate_loading(fields)
         return clone
 
     def using(self, alias):
         """Select which database this QuerySet should execute against."""
-        clone = self._chain()
+        clone = self._clone()
         clone._db = alias
         return clone
 
@@ -1291,31 +1291,19 @@ class QuerySet:
                 self._insert(item, fields=fields, using=self.db, ignore_conflicts=ignore_conflicts)
         return inserted_rows
 
-    def _chain(self, **kwargs):
-        """
-        Return a copy of the current QuerySet that's ready for another
-        operation.
-        """
-        obj = self._clone()
-        if obj._sticky_filter:
-            obj.query.filter_is_sticky = True
-            obj._sticky_filter = False
-        obj.__dict__.update(kwargs)
-        return obj
+    def _clone(self, **kwargs):
+        query = self.query.clone()
+        if self._sticky_filter:
+            query.filter_is_sticky = True
+        clone = self.__class__(model=self.model, query=query, using=self._db, hints=self._hints)
+        clone._for_write = self._for_write
+        clone._prefetch_related_lookups = self._prefetch_related_lookups
+        clone._known_related_objects = self._known_related_objects
+        clone._iterable_class = self._iterable_class
+        clone._fields = self._fields
 
-    def _clone(self):
-        """
-        Return a copy of the current QuerySet. A lightweight alternative
-        to deepcopy().
-        """
-        c = self.__class__(model=self.model, query=self.query.chain(), using=self._db, hints=self._hints)
-        c._sticky_filter = self._sticky_filter
-        c._for_write = self._for_write
-        c._prefetch_related_lookups = self._prefetch_related_lookups[:]
-        c._known_related_objects = self._known_related_objects
-        c._iterable_class = self._iterable_class
-        c._fields = self._fields
-        return c
+        clone.__dict__.update(kwargs)
+        return clone
 
     def _fetch_all(self):
         if self._result_cache is None:
@@ -1532,7 +1520,7 @@ class RawQuerySet:
         """Select the database this RawQuerySet should execute against."""
         return RawQuerySet(
             self.raw_query, model=self.model,
-            query=self.query.chain(using=alias),
+            query=self.query.clone(using=alias),
             params=self.params, translations=self.translations,
             using=alias,
         )
@@ -1592,7 +1580,7 @@ class Prefetch:
         obj_dict = self.__dict__.copy()
         if self.queryset is not None:
             # Prevent the QuerySet from being evaluated
-            obj_dict['queryset'] = self.queryset._chain(
+            obj_dict['queryset'] = self.queryset._clone(
                 _result_cache=[],
                 _prefetch_done=True,
             )
