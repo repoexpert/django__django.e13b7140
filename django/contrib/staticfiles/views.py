@@ -5,8 +5,10 @@ development, and SHOULD NOT be used in a production setting.
 """
 import os
 import posixpath
+from urllib import unquote
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.contrib.staticfiles import finders
 from django.http import Http404
 from django.views import static
@@ -28,8 +30,10 @@ def serve(request, path, insecure=False, **kwargs):
     It uses the django.views.static.serve() view to serve the found files.
     """
     if not settings.DEBUG and not insecure:
-        raise Http404
-    normalized_path = posixpath.normpath(path).lstrip('/')
+        raise ImproperlyConfigured("The staticfiles view can only be used in "
+                                   "debug mode or if the --insecure "
+                                   "option of 'runserver' is used")
+    normalized_path = posixpath.normpath(unquote(path)).lstrip('/')
     absolute_path = finders.find(normalized_path)
     if not absolute_path:
         if path.endswith('/') or path == '':
