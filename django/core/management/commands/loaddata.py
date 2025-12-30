@@ -3,11 +3,10 @@ import glob
 import gzip
 import os
 import sys
-import warnings
 import zipfile
 from itertools import product
+from optparse import make_option
 
-from django.apps import apps
 from django.conf import settings
 from django.core import serializers
 from django.core.exceptions import ImproperlyConfigured
@@ -216,10 +215,9 @@ class Command(BaseCommand):
 
             # Warn if the fixture we loaded contains 0 objects.
             if objects_in_fixture == 0:
-                warnings.warn(
+                self.stdout.write(
                     "No fixture data found for '%s'. (File format may be "
-                    "invalid.)" % fixture_name,
-                    RuntimeWarning
+                    "invalid.)" % fixture_name
                 )
 
     @functools.lru_cache(maxsize=None)
@@ -275,8 +273,9 @@ class Command(BaseCommand):
                     (fixture_name, humanize(fixture_dir)))
             fixture_files.extend(fixture_files_in_dir)
 
-        if not fixture_files:
-            raise CommandError("No fixture named '%s' found." % fixture_name)
+        if fixture_name != 'initial_data' and not fixture_files:
+            self.process_dir(fixture_dir, fixture_name, compression_formats,
+                             formats)
 
         return fixture_files
 
