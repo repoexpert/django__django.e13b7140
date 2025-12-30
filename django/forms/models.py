@@ -112,7 +112,7 @@ def apply_limit_choices_to_to_formfield(formfield):
 
 
 def fields_for_model(model, fields=None, exclude=None, widgets=None,
-                     formfield_callback=None, localized_fields=None,
+                     formfield_callback=None,
                      labels=None, help_texts=None, error_messages=None,
                      field_classes=None, *, apply_limit_choices_to=True):
     """
@@ -165,11 +165,10 @@ def fields_for_model(model, fields=None, exclude=None, widgets=None,
         if exclude and f.name in exclude:
             continue
 
-        kwargs = {}
         if widgets and f.name in widgets:
-            kwargs['widget'] = widgets[f.name]
-        if localized_fields == ALL_FIELDS or (localized_fields and f.name in localized_fields):
-            kwargs['localize'] = True
+            kwargs = {'widget': widgets[f.name]}
+        else:
+            kwargs = {}
         if labels and f.name in labels:
             kwargs['label'] = labels[f.name]
         if help_texts and f.name in help_texts:
@@ -206,7 +205,6 @@ class ModelFormOptions:
         self.fields = getattr(options, 'fields', None)
         self.exclude = getattr(options, 'exclude', None)
         self.widgets = getattr(options, 'widgets', None)
-        self.localized_fields = getattr(options, 'localized_fields', None)
         self.labels = getattr(options, 'labels', None)
         self.help_texts = getattr(options, 'help_texts', None)
         self.error_messages = getattr(options, 'error_messages', None)
@@ -233,7 +231,7 @@ class ModelFormMetaclass(DeclarativeFieldsMetaclass):
         # We check if a string was passed to `fields` or `exclude`,
         # which is likely to be a mistake where the user typed ('foo') instead
         # of ('foo',)
-        for opt in ['fields', 'exclude', 'localized_fields']:
+        for opt in ['fields', 'exclude']:
             value = getattr(opts, opt)
             if isinstance(value, str) and value != ALL_FIELDS:
                 msg = ("%(model)s.Meta.%(opt)s cannot be a string. "
@@ -260,7 +258,7 @@ class ModelFormMetaclass(DeclarativeFieldsMetaclass):
 
             fields = fields_for_model(
                 opts.model, opts.fields, opts.exclude, opts.widgets,
-                formfield_callback, opts.localized_fields, opts.labels,
+                formfield_callback, opts.labels,
                 opts.help_texts, opts.error_messages, opts.field_classes,
                 # limit_choices_to will be applied during ModelForm.__init__().
                 apply_limit_choices_to=False,
@@ -481,7 +479,7 @@ class ModelForm(BaseModelForm, metaclass=ModelFormMetaclass):
 
 
 def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
-                      formfield_callback=None, widgets=None, localized_fields=None,
+                      formfield_callback=None, widgets=None,
                       labels=None, help_texts=None, error_messages=None,
                       field_classes=None):
     """
@@ -498,8 +496,6 @@ def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
     ``fields`` argument.
 
     ``widgets`` is a dictionary of model field names mapped to a widget.
-
-    ``localized_fields`` is a list of names of fields which should be localized.
 
     ``formfield_callback`` is a callable that takes a model field and returns
     a form field.
@@ -526,8 +522,6 @@ def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
         attrs['exclude'] = exclude
     if widgets is not None:
         attrs['widgets'] = widgets
-    if localized_fields is not None:
-        attrs['localized_fields'] = localized_fields
     if labels is not None:
         attrs['labels'] = labels
     if help_texts is not None:
@@ -868,7 +862,7 @@ class BaseModelFormSet(BaseFormSet):
 def modelformset_factory(model, form=ModelForm, formfield_callback=None,
                          formset=BaseModelFormSet, extra=1, can_delete=False,
                          can_order=False, max_num=None, fields=None, exclude=None,
-                         widgets=None, validate_max=False, localized_fields=None,
+                         widgets=None, validate_max=False,
                          labels=None, help_texts=None, error_messages=None,
                          min_num=None, validate_min=False, field_classes=None,
                          absolute_max=None, can_delete_extra=True):
@@ -883,7 +877,7 @@ def modelformset_factory(model, form=ModelForm, formfield_callback=None,
 
     form = modelform_factory(model, form=form, fields=fields, exclude=exclude,
                              formfield_callback=formfield_callback,
-                             widgets=widgets, localized_fields=localized_fields,
+                             widgets=widgets,
                              labels=labels, help_texts=help_texts,
                              error_messages=error_messages, field_classes=field_classes)
     FormSet = formset_factory(form, formset, extra=extra, min_num=min_num, max_num=max_num,
@@ -1056,7 +1050,7 @@ def inlineformset_factory(parent_model, model, form=ModelForm,
                           formset=BaseInlineFormSet, fk_name=None,
                           fields=None, exclude=None, extra=3, can_order=False,
                           can_delete=True, max_num=None, formfield_callback=None,
-                          widgets=None, validate_max=False, localized_fields=None,
+                          widgets=None, validate_max=False,
                           labels=None, help_texts=None, error_messages=None,
                           min_num=None, validate_min=False, field_classes=None,
                           absolute_max=None, can_delete_extra=True):
@@ -1084,7 +1078,6 @@ def inlineformset_factory(parent_model, model, form=ModelForm,
         'widgets': widgets,
         'validate_min': validate_min,
         'validate_max': validate_max,
-        'localized_fields': localized_fields,
         'labels': labels,
         'help_texts': help_texts,
         'error_messages': error_messages,
