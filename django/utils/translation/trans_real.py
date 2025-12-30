@@ -274,8 +274,6 @@ def activate(language):
     Fetch the translation object for a given language and install it as the
     current translation object for the current thread.
     """
-    if not language:
-        return
     _active.value = translation(language)
 
 
@@ -295,7 +293,6 @@ def deactivate_all():
     for some reason.
     """
     _active.value = gettext_module.NullTranslations()
-    _active.value.to_language = lambda *args: None
 
 
 def get_language():
