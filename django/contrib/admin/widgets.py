@@ -318,12 +318,7 @@ class AdminTextInputWidget(forms.TextInput):
         super().__init__(attrs={'class': 'vTextField', **(attrs or {})})
 
 
-class AdminEmailInputWidget(forms.EmailInput):
-    def __init__(self, attrs=None):
-        super().__init__(attrs={'class': 'vTextField', **(attrs or {})})
-
-
-class AdminURLFieldWidget(forms.URLInput):
+class AdminURLFieldWidget(forms.TextInput):
     template_name = 'admin/widgets/url.html'
 
     def __init__(self, attrs=None, validator_class=URLValidator):
