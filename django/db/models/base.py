@@ -1275,7 +1275,6 @@ class Model(metaclass=ModelBase):
             clash_errors = (
                 *cls._check_id_field(),
                 *cls._check_field_name_clashes(),
-                *cls._check_model_name_db_lookup_clashes(),
                 *cls._check_property_name_related_field_accessor_clashes(),
                 *cls._check_single_primary_key(),
             )
