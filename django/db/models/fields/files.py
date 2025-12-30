@@ -157,7 +157,9 @@ class FileDescriptor(DeferredAttribute):
     """
     def __get__(self, instance, cls=None):
         if instance is None:
-            return self
+            raise AttributeError(
+                "The '%s' attribute can only be accessed from %s instances."
+                % (self.field.name, cls.__name__))
 
         # This is slightly complicated, so worth an explanation.
         # instance.file`needs to ultimately return some instance of `File`,
