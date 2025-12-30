@@ -438,8 +438,7 @@ class ModelState:
                 elif name == "indexes":
                     indexes = [idx.clone() for idx in model._meta.indexes]
                     for index in indexes:
-                        if not index.name:
-                            index.set_name_with_model(model)
+                        index.set_name_with_model(model)
                     options['indexes'] = indexes
                 elif name == 'constraints':
                     options['constraints'] = [con.clone() for con in model._meta.constraints]
