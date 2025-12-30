@@ -401,7 +401,7 @@ class GenericRelation(ForeignObject):
         if object_id_field.model != opts.model:
             return self._get_path_info_with_parent(filtered_relation)
         else:
-            target = opts.pk
+            target = opts.get_field_by_name(self.object_id_field_name)[0]
             return [PathInfo(
                 from_opts=self.model._meta,
                 to_opts=opts,
