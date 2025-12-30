@@ -1228,10 +1228,8 @@ class QuerySet:
     def ordered(self):
         """
         Return True if the QuerySet is ordered -- i.e. has an order_by()
-        clause or a default ordering on the model (or is empty).
+        clause or a default ordering on the model.
         """
-        if isinstance(self, EmptyQuerySet):
-            return True
         if self.query.extra_order_by or self.query.order_by:
             return True
         elif (
