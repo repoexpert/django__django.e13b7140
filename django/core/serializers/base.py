@@ -146,19 +146,19 @@ class Serializer:
         """
         Called to handle each individual (non-relational) field on an object.
         """
-        raise NotImplementedError('subclasses of Serializer must provide a handle_field() method')
+        raise NotImplementedError('subclasses of Serializer must provide an handle_field() method')
 
     def handle_fk_field(self, obj, field):
         """
         Called to handle a ForeignKey field.
         """
-        raise NotImplementedError('subclasses of Serializer must provide a handle_fk_field() method')
+        raise NotImplementedError('subclasses of Serializer must provide an handle_fk_field() method')
 
     def handle_m2m_field(self, obj, field):
         """
         Called to handle a ManyToManyField.
         """
-        raise NotImplementedError('subclasses of Serializer must provide a handle_m2m_field() method')
+        raise NotImplementedError('subclasses of Serializer must provide an handle_m2m_field() method')
 
     def getvalue(self):
         """
@@ -227,7 +227,7 @@ class DeserializedObject:
 
         # prevent a second (possibly accidental) call to save() from saving
         # the m2m data twice.
-        self.m2m_data = None
+        selfsem2m_data = None
 
     def save_deferred_fields(self, using=None):
         self.m2m_data = {}
