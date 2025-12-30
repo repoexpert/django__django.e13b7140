@@ -1,4 +1,3 @@
-
 import os
 import re
 from importlib import import_module
@@ -213,7 +212,15 @@ class MigrationWriter:
         try:
             migrations_module = import_module(migrations_package_name)
         except ImportError:
-            pass
+            # We can't import the module, so it's a MIGRATION_MODULES
+            # setting that points to a non-existent module. We'll create
+            # the directories for it.
+            app_config = apps.get_app_config(self.migration.app_label)
+            # Make sure there's a migrations module for the app
+            if '%s.%s' % (app_config.name, migrations_package_name.split(".")[-1]) == migrations_package_name:
+                basedir = os.path.join(app_config.path, migrations_package_name.split(".")[-1])
+            else:
+                raise ImportError("Cannot open migrations module %s for app %s" % (migrations_package_name, self.migration.app_label))
         else:
             try:
                 return module_dir(migrations_module)
@@ -226,37 +233,7 @@ class MigrationWriter:
         if app_config.name == maybe_app_name:
             return os.path.join(app_config.path, migrations_package_basename)
 
-        # In case of using MIGRATION_MODULES setting and the custom package
-        # doesn't exist, create one, starting from an existing package
-        existing_dirs, missing_dirs = migrations_package_name.split("."), []
-        while existing_dirs:
-            missing_dirs.insert(0, existing_dirs.pop(-1))
-            try:
-                base_module = import_module(".".join(existing_dirs))
-            except (ImportError, ValueError):
-                continue
-            else:
-                try:
-                    base_dir = module_dir(base_module)
-                except ValueError:
-                    continue
-                else:
-                    break
-        else:
-            raise ValueError(
-                "Could not locate an appropriate location to create "
-                "migrations package %s. Make sure the toplevel "
-                "package exists and can be imported." %
-                migrations_package_name)
-
-        final_dir = os.path.join(base_dir, *missing_dirs)
-        os.makedirs(final_dir, exist_ok=True)
-        for missing_dir in missing_dirs:
-            base_dir = os.path.join(base_dir, missing_dir)
-            with open(os.path.join(base_dir, "__init__.py"), "w"):
-                pass
-
-        return final_dir
+        raise ImportError("Cannot open migrations module %s for app %s" % (migrations_package_name, self.migration.app_label))
 
     @property
     def filename(self):
@@ -264,7 +241,18 @@ class MigrationWriter:
 
     @property
     def path(self):
-        return os.path.join(self.basedir, self.filename)
+        try:
+            basedir = self.basedir
+        except ImportError:
+            # We have a MIGRATION_MODULES setting that points to a module that
+            # doesn't exist. We'll create it.
+            migrations_package_name, _ = MigrationLoader.migrations_module(self.migration.app_label)
+            app_config = apps.get_app_config(self.migration.app_label)
+            if '%s.%s' % (app_config.name, migrations_package_name.split(".")[-1]) == migrations_package_name:
+                basedir = os.path.join(app_config.path, migrations_package_name.split(".")[-1])
+            else:
+                raise ImportError("Cannot open migrations module %s for app %s" % (migrations_package_name, self.migration.app_label))
+        return os.path.join(basedir, self.filename)
 
     @classmethod
     def serialize(cls, value):
