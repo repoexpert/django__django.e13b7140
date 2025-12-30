@@ -363,10 +363,8 @@ class SQLCompiler:
         seen = set()
 
         for expr, is_ref in order_by:
-            resolved = expr.resolve_expression(self.query, allow_joins=True, reuse=None)
             if self.query.combinator and self.select:
-                src = resolved.get_source_expressions()[0]
-                expr_src = expr.get_source_expressions()[0]
+                src = expr.get_source_expressions()[0]
                 # Relabel order by columns to raw numbers if this is a combined
                 # query; necessary since the columns can't be referenced by the
                 # fully qualified name and the simple column names may collide.
@@ -378,7 +376,7 @@ class SQLCompiler:
                     ):
                         continue
                     if src == sel_expr:
-                        resolved.set_source_expressions([RawSQL('%d' % (idx + 1), ())])
+                        expr.set_source_expressions([RawSQL('%d' % (idx + 1), ())])
                         break
                 else:
                     if col_alias:
@@ -391,6 +389,7 @@ class SQLCompiler:
                         q.add_annotation(expr_src, col_name)
                     self.query.add_select_col(resolved, col_name)
                     resolved.set_source_expressions([RawSQL(f'{order_by_idx}', ())])
+            resolved = expr.resolve_expression(self.query, allow_joins=True, reuse=None)
             sql, params = self.compile(resolved)
             # Don't add the same column twice, but the order direction is
             # not taken into account so we strip it. When this entire method
