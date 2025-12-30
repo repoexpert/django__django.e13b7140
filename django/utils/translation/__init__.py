@@ -157,9 +157,6 @@ def lazy_number(func, resultclass, number=None, **kwargs):
         original_kwargs = kwargs.copy()
 
         class NumberAwareString(resultclass):
-            def __bool__(self):
-                return bool(kwargs['singular'])
-
             def _get_number_value(self, values):
                 try:
                     return values[number]
