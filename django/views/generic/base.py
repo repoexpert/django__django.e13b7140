@@ -1,13 +1,10 @@
 import logging
 from functools import update_wrapper
 
+from django import http
 from django.core.exceptions import ImproperlyConfigured
-from django.http import (
-    HttpResponse, HttpResponseGone, HttpResponseNotAllowed,
-    HttpResponsePermanentRedirect, HttpResponseRedirect,
-)
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.decorators import classonlymethod
 
 logger = logging.getLogger('django.request')
@@ -102,11 +99,11 @@ class View:
             'Method Not Allowed (%s): %s', request.method, request.path,
             extra={'status_code': 405, 'request': request}
         )
-        return HttpResponseNotAllowed(self._allowed_methods())
+        return http.HttpResponseNotAllowed(self._allowed_methods())
 
     def options(self, request, *args, **kwargs):
         """Handle responding to requests for the OPTIONS HTTP verb."""
-        response = HttpResponse()
+        response = http.HttpResponse()
         response.headers['Allow'] = ', '.join(self._allowed_methods())
         response.headers['Content-Length'] = '0'
         return response
@@ -176,7 +173,10 @@ class RedirectView(View):
         if self.url:
             url = self.url % kwargs
         elif self.pattern_name:
-            url = reverse(self.pattern_name, args=args, kwargs=kwargs)
+            try:
+                url = reverse(self.pattern_name, args=args, kwargs=kwargs)
+            except NoReverseMatch:
+                return None
         else:
             return None
 
@@ -189,15 +189,15 @@ class RedirectView(View):
         url = self.get_redirect_url(*args, **kwargs)
         if url:
             if self.permanent:
-                return HttpResponsePermanentRedirect(url)
+                return http.HttpResponsePermanentRedirect(url)
             else:
-                return HttpResponseRedirect(url)
+                return http.HttpResponseRedirect(url)
         else:
             logger.warning(
                 'Gone: %s', request.path,
                 extra={'status_code': 410, 'request': request}
             )
-            return HttpResponseGone()
+            return http.HttpResponseGone()
 
     def head(self, request, *args, **kwargs):
         return self.get(request, *args, **kwargs)

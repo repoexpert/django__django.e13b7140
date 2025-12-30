@@ -1,10 +1,10 @@
 import re
 from urllib.parse import urlparse
 
+from django import http
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.mail import mail_managers
-from django.http import HttpResponsePermanentRedirect
 from django.urls import is_valid_path
 from django.utils.deprecation import MiddlewareMixin
 from django.utils.http import escape_leading_slashes
@@ -29,7 +29,7 @@ class CommonMiddleware(MiddlewareMixin):
           overriding the response_redirect_class attribute.
     """
 
-    response_redirect_class = HttpResponsePermanentRedirect
+    response_redirect_class = http.HttpResponsePermanentRedirect
 
     def process_request(self, request):
         """

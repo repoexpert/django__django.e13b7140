@@ -4,9 +4,9 @@ import os
 import re
 from urllib.parse import unquote
 
+from django import http
 from django.apps import apps
 from django.conf import settings
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.template import Context, Engine
 from django.urls import translate_url
 from django.utils.formats import get_format
@@ -49,14 +49,14 @@ def set_language(request):
             require_https=request.is_secure(),
         ):
             next_url = '/'
-    response = HttpResponseRedirect(next_url) if next_url else HttpResponse(status=204)
+    response = http.HttpResponseRedirect(next_url) if next_url else http.HttpResponse(status=204)
     if request.method == 'POST':
         lang_code = request.POST.get(LANGUAGE_QUERY_PARAMETER)
         if lang_code and check_for_language(lang_code):
             if next_url:
                 next_trans = translate_url(next_url, lang_code)
                 if next_trans != next_url:
-                    response = HttpResponseRedirect(next_trans)
+                    response = http.HttpResponseRedirect(next_trans)
             if hasattr(request, 'session'):
                 # Storing the language in the session is deprecated.
                 # (RemovedInDjango40Warning)
@@ -300,7 +300,7 @@ class JavaScriptCatalog(View):
         ) if context['catalog'] else None
         context['formats_str'] = indent(json.dumps(context['formats'], sort_keys=True, indent=2))
 
-        return HttpResponse(template.render(Context(context)), 'text/javascript; charset="utf-8"')
+        return http.HttpResponse(template.render(Context(context)), 'text/javascript; charset="utf-8"')
 
 
 class JSONCatalog(JavaScriptCatalog):
@@ -321,4 +321,4 @@ class JSONCatalog(JavaScriptCatalog):
         }
     """
     def render_to_response(self, context, **response_kwargs):
-        return JsonResponse(context)
+        return http.JsonResponse(context)
