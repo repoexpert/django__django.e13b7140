@@ -1,4 +1,3 @@
-
 import os
 import re
 from importlib import import_module
@@ -196,7 +195,7 @@ class MigrationWriter:
         if self.migration.initial:
             items['initial_str'] = "\n    initial = True\n"
 
-        return MIGRATION_TEMPLATE % items
+        return (MIGRATION_TEMPLATE % items).encode("utf8")
 
     @property
     def basedir(self):

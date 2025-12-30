@@ -184,7 +184,7 @@ class Command(BaseCommand):
 
         # Write out the new migration file
         writer = MigrationWriter(new_migration, include_header)
-        with open(writer.path, "w", encoding='utf-8') as fh:
+        with open(writer.path, "wb") as fh:
             fh.write(writer.as_string())
 
         if self.verbosity > 0:
