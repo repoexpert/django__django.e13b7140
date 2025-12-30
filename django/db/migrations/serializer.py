@@ -9,7 +9,6 @@ import os
 import pathlib
 import re
 import types
-import uuid
 
 from django.conf import SettingsReference
 from django.db import models
@@ -287,11 +286,6 @@ class TypeSerializer(BaseSerializer):
                 return "%s.%s" % (module, self.value.__qualname__), {"import %s" % module}
 
 
-class UUIDSerializer(BaseSerializer):
-    def serialize(self):
-        return "uuid.%s" % repr(self.value), {"import uuid"}
-
-
 class Serializer:
     _registry = {
         # Some of these are order-dependent.
@@ -312,7 +306,6 @@ class Serializer:
         (types.FunctionType, types.BuiltinFunctionType, types.MethodType): FunctionTypeSerializer,
         collections.abc.Iterable: IterableSerializer,
         (COMPILED_REGEX_TYPE, RegexObject): RegexSerializer,
-        uuid.UUID: UUIDSerializer,
         pathlib.PurePath: PathSerializer,
         os.PathLike: PathLikeSerializer,
     }
