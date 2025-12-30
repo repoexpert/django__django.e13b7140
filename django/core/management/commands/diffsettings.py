@@ -14,18 +14,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--all', action='store_true',
-            help=(
-                'Display all settings, regardless of their value. In "hash" '
-                'mode, default values are prefixed by "###".'
-            ),
-        )
-        parser.add_argument(
-            '--default', metavar='MODULE',
-            help=(
-                "The settings module to compare the current settings against. Leave empty to "
-                "compare against Django's default settings."
-            ),
+            '--all', action='store_true', dest='all', default=False,
+            help='Display all settings, regardless of their value. Default values are prefixed by "###".',
         )
         parser.add_argument(
             '--output', default='hash', choices=('hash', 'unified'),
@@ -39,15 +29,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, **options):
-        from django.conf import Settings, global_settings, settings
+        from django.conf import settings, global_settings
 
         # Because settings are imported lazily, we need to explicitly load them.
-        if not settings.configured:
-            settings._setup()
+        settings._setup()
 
         user_settings = module_to_dict(settings._wrapped)
-        default = options['default']
-        default_settings = module_to_dict(Settings(default) if default else global_settings)
+        default_settings = module_to_dict(global_settings)
         output_func = {
             'hash': self.output_hash,
             'unified': self.output_unified,
