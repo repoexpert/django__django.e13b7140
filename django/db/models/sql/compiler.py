@@ -38,7 +38,6 @@ class SQLCompiler:
         self.select = None
         self.annotation_col_map = None
         self.klass_info = None
-        self._meta_ordering = None
 
     def setup_query(self):
         if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):
@@ -281,13 +280,8 @@ class SQLCompiler:
             ordering = self.query.extra_order_by
         elif not self.query.default_ordering:
             ordering = self.query.order_by
-        elif self.query.order_by:
-            ordering = self.query.order_by
-        elif self.query.get_meta().ordering:
-            ordering = self.query.get_meta().ordering
-            self._meta_ordering = ordering
         else:
-            ordering = []
+            ordering = (self.query.order_by or self.query.get_meta().ordering or [])
         if self.query.standard_ordering:
             asc, desc = ORDER_DIR['ASC']
         else:
