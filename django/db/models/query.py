@@ -574,13 +574,13 @@ class QuerySet:
         Return a tuple of (object, created), where created is a boolean
         specifying whether an object was created.
         """
+        lookup, params = self._extract_model_params(defaults, **kwargs)
         # The get() needs to be targeted at the write database in order
         # to avoid potential transaction consistency problems.
         self._for_write = True
         try:
-            return self.get(**kwargs), False
+            return self.get(**lookup), False
         except self.model.DoesNotExist:
-            params = self._extract_model_params(defaults, **kwargs)
             # Try to create an object using passed params.
             try:
                 with transaction.atomic(using=self.db):
@@ -588,7 +588,7 @@ class QuerySet:
                     return self.create(**params), True
             except IntegrityError:
                 try:
-                    return self.get(**kwargs), False
+                    return self.get(**lookup), False
                 except self.model.DoesNotExist:
                     pass
                 raise
@@ -615,10 +615,15 @@ class QuerySet:
 
     def _extract_model_params(self, defaults, **kwargs):
         """
-        Prepare `params` for creating a model instance based on the given
-        kwargs; for use by get_or_create().
+        Prepare `lookup` (kwargs that are valid model attributes), `params`
+        (for creating a model instance) based on given kwargs; for use by
+        get_or_create() and update_or_create().
         """
         defaults = defaults or {}
+        lookup = kwargs.copy()
+        for f in self.model._meta.fields:
+            if f.attname in lookup:
+                lookup[f.name] = lookup.pop(f.attname)
         params = {k: v for k, v in kwargs.items() if LOOKUP_SEP not in k}
         params.update(defaults)
         property_names = self.model._meta._property_names
@@ -636,7 +641,7 @@ class QuerySet:
                     self.model._meta.object_name,
                     "', '".join(sorted(invalid_params)),
                 ))
-        return params
+        return lookup, params
 
     def _earliest(self, *fields):
         """
