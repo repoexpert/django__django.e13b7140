@@ -101,7 +101,7 @@ class DjangoHelpFormatter(HelpFormatter):
     """
     show_last = {
         '--version', '--verbosity', '--traceback', '--settings', '--pythonpath',
-        '--no-color', '--force-color', '--skip-checks',
+        '--no-color', '--force-color',
     }
 
     def _reordered_actions(self, actions):
@@ -236,7 +236,7 @@ class BaseCommand:
     requires_system_checks = '__all__'
     # Arguments, common to all commands, which aren't defined by the argument
     # parser.
-    base_stealth_options = ('stderr', 'stdout')
+    base_stealth_options = ('skip_checks', 'stderr', 'stdout')
     # Command-specific options not defined by the argument parser.
     stealth_options = ()
 
@@ -312,11 +312,6 @@ class BaseCommand:
             '--force-color', action='store_true',
             help='Force colorization of the command output.',
         )
-        if self.requires_system_checks:
-            parser.add_argument(
-                '--skip-checks', action='store_true',
-                help='Skip system checks.',
-            )
         self.add_arguments(parser)
         return parser
 
@@ -388,7 +383,7 @@ class BaseCommand:
         if options.get('stderr'):
             self.stderr = OutputWrapper(options['stderr'])
 
-        if self.requires_system_checks and not options['skip_checks']:
+        if self.requires_system_checks and not options.get('skip_checks'):
             if self.requires_system_checks == ALL_CHECKS:
                 self.check()
             else:
