@@ -250,7 +250,9 @@ class Apps:
         Return the app config for the inner application in case of nesting.
         Return None if the object isn't in any registered app config.
         """
-        self.check_apps_ready()
+        # In Django 1.7 and 1.8, it's allowed to call this method at import
+        # time, even while the registry is being populated. In Django 1.9 and
+        # later, that should be forbidden with `self.check_apps_ready()`.
         candidates = []
         for app_config in self.app_configs.values():
             if object_name.startswith(app_config.name):
