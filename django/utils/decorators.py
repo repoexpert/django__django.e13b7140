@@ -60,29 +60,47 @@ def method_decorator(decorator, name=''):
     # of the method that will be decorated.
     def _dec(obj):
         if not isinstance(obj, type):
-            return _multi_decorate(decorator, obj)
-        if not (name and hasattr(obj, name)):
-            raise ValueError(
-                "The keyword argument `name` must be the name of a method "
-                "of the decorated class: %s. Got '%s' instead." % (obj, name)
-            )
-        method = getattr(obj, name)
-        if not callable(method):
-            raise TypeError(
-                "Cannot decorate '%s' as it isn't a callable attribute of "
-                "%s (%s)." % (name, obj, method)
-            )
-        _wrapper = _multi_decorate(decorator, method)
-        setattr(obj, name, _wrapper)
-        return obj
+            # A decorator for a function
+            func = obj
+        else:
+            # A decorator for a class method
+            if not name:
+                raise TypeError(
+                    "The 'name' parameter is required when using "
+                    "method_decorator on a class."
+                )
+            func = getattr(obj, name)
 
-    # Don't worry about making _dec look similar to a list/tuple as it's rather
-    # meaningless.
-    if not hasattr(decorator, '__iter__'):
-        update_wrapper(_dec, decorator)
+        def _wrapper(self, *args, **kwargs):
+            @decorator
+            def bound_func(*args2, **kwargs2):
+                return func.__get__(self, type(self))(*args2, **kwargs2)
+            # bound_func has the signature that 'decorator' expects i.e.  no
+            # 'self' argument.
+            return decorator(bound_func)(*args, **kwargs)
+
+        # In case 'decorator' adds attributes to the function it decorates, we
+        # want to copy those. We don't have access to bound_func in this scope,
+        # but we can cheat by using it on a dummy function.
+        @decorator
+        def dummy(*args, **kwargs):
+            pass
+        update_wrapper(_wrapper, dummy)
+        # Preserve any existing attributes of 'func', including the name.
+        update_wrapper(_wrapper, func)
+
+        if not isinstance(obj, type):
+            return _wrapper
+        else:
+            setattr(obj, name, _wrapper)
+            return obj
+
+    update_wrapper(_dec, decorator)
     # Change the name to aid debugging.
-    obj = decorator if hasattr(decorator, '__name__') else decorator.__class__
-    _dec.__name__ = 'method_decorator(%s)' % obj.__name__
+    if hasattr(decorator, '__name__'):
+        _dec.__name__ = 'method_decorator(%s)' % decorator.__name__
+    else:
+        _dec.__name__ = 'method_decorator(%s)' % decorator.__class__.__name__
     return _dec
 
 
