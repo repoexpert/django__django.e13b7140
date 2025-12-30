@@ -31,8 +31,6 @@ class PasswordResetTokenGenerator:
         """
         Check that a password reset token is correct for a given user.
         """
-        if not (user and token):
-            return False
         # Parse the token
         try:
             ts_b36, _ = token.split("-")
