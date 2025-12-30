@@ -215,26 +215,19 @@ class Command(BaseCommand):
                     for operation in migration.operations:
                         self.stdout.write('    - %s' % operation.describe())
                 if not self.dry_run:
-                    # Write the migrations file to the disk.
+                    # Write it
                     migrations_directory = os.path.dirname(writer.path)
-                    if not directory_created.get(app_label):
-                        os.makedirs(migrations_directory, exist_ok=True)
+                    if not directory_created.get(app_label, False):
+                        if not os.path.isdir(migrations_directory):
+                            os.makedirs(migrations_directory)
                         init_path = os.path.join(migrations_directory, "__init__.py")
                         if not os.path.isfile(init_path):
                             open(init_path, "w").close()
                         # We just do this once per app
                         directory_created[app_label] = True
                     migration_string = writer.as_string()
-                    with open(writer.path, "w", encoding='utf-8') as fh:
+                    with open(writer.path, "wb") as fh:
                         fh.write(migration_string)
-                elif self.verbosity == 3:
-                    # Alternatively, makemigrations --dry-run --verbosity 3
-                    # will output the migrations to stdout rather than saving
-                    # the file to the disk.
-                    self.stdout.write(self.style.MIGRATE_HEADING(
-                        "Full migrations file '%s':" % writer.filename
-                    ))
-                    self.stdout.write(writer.as_string())
 
     def handle_merge(self, loader, conflicts):
         """
