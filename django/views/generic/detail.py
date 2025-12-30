@@ -91,13 +91,11 @@ class SingleObjectMixin(ContextMixin):
     def get_context_data(self, **kwargs):
         """Insert the single object into the context dict."""
         context = {}
-        if self.object:
-            context['object'] = self.object
-            context_object_name = self.get_context_object_name(self.object)
-            if context_object_name:
-                context[context_object_name] = self.object
+        context_object_name = self.get_context_object_name(self.object)
+        if context_object_name:
+            context[context_object_name] = self.object
         context.update(kwargs)
-        return super().get_context_data(**context)
+        return super(SingleObjectMixin, self).get_context_data(**context)
 
 
 class BaseDetailView(SingleObjectMixin, View):
@@ -120,10 +118,10 @@ class SingleObjectTemplateResponseMixin(TemplateResponseMixin):
         * the value of ``template_name`` on the view (if provided)
         * the contents of the ``template_name_field`` field on the
           object instance that the view is operating upon (if available)
-        * ``<app_label>/<model_name><template_name_suffix>.html``
+        * ``<app_label>/<model_name><template_name_suffix>.html``        
         """
         try:
-            names = super().get_template_names()
+            names = super(SingleObjectTemplateResponseMixin, self).get_template_names()
         except ImproperlyConfigured:
             # If template_name isn't specified, it's not a problem --
             # we just start with an empty list.
