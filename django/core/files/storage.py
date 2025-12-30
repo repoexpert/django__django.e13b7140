@@ -35,7 +35,7 @@ class Storage:
         """Retrieve the specified file from storage."""
         return self._open(name, mode)
 
-    def save(self, name, content, max_length=None):
+    def save(self, name, content):
         """
         Save new content to the file specified by name. The content should be
         a proper File object or any Python file-like object, ready to be read
@@ -48,7 +48,7 @@ class Storage:
         if not hasattr(content, 'chunks'):
             content = File(content, name)
 
-        name = self.get_available_name(name, max_length=max_length)
+        name = self.get_available_name(name)
         return self._save(name, content)
 
     # These methods are part of the public API, with default implementations.
@@ -68,7 +68,7 @@ class Storage:
         """
         return '%s_%s%s' % (file_root, get_random_string(7), file_ext)
 
-    def get_available_name(self, name, max_length=None):
+    def get_available_name(self, name):
         """
         Return a filename that's free on the target storage system and
         available for new content to be written to.
@@ -79,23 +79,9 @@ class Storage:
         # until it doesn't exist.
         # Truncate original name if required, so the new filename does not
         # exceed the max_length.
-        while self.exists(name) or (max_length and len(name) > max_length):
+        while self.exists(name):
             # file_ext includes the dot.
             name = os.path.join(dir_name, self.get_alternative_name(file_root, file_ext))
-            if max_length is None:
-                continue
-            # Truncate file_root if max_length exceeded.
-            truncation = len(name) - max_length
-            if truncation > 0:
-                file_root = file_root[:-truncation]
-                # Entire file_root was truncated in attempt to find an available filename.
-                if not file_root:
-                    raise SuspiciousFileOperation(
-                        'Storage can not find an available filename for "%s". '
-                        'Please make sure that the corresponding file field '
-                        'allows sufficient "max_length".' % name
-                    )
-                name = os.path.join(dir_name, self.get_alternative_name(file_root, file_ext))
         return name
 
     def generate_filename(self, filename):
