@@ -1,14 +1,12 @@
 import datetime
 import json
-import mimetypes
-import os
 import re
 import sys
 import time
 from collections.abc import Mapping
 from email.header import Header
 from http.client import responses
-from urllib.parse import quote, urlparse
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.core import signals, signing
@@ -437,61 +435,16 @@ class FileResponse(StreamingHttpResponse):
     """
     block_size = 4096
 
-    def __init__(self, *args, as_attachment=False, filename='', **kwargs):
-        self.as_attachment = as_attachment
-        self.filename = filename
-        super().__init__(*args, **kwargs)
-
     def _set_streaming_content(self, value):
-        if not hasattr(value, 'read'):
+        if hasattr(value, 'read'):
+            self.file_to_stream = value
+            filelike = value
+            if hasattr(filelike, 'close'):
+                self._closable_objects.append(filelike)
+            value = iter(lambda: filelike.read(self.block_size), b'')
+        else:
             self.file_to_stream = None
-            return super()._set_streaming_content(value)
-
-        self.file_to_stream = filelike = value
-        if hasattr(filelike, 'close'):
-            self._resource_closers.append(filelike.close)
-        value = iter(lambda: filelike.read(self.block_size), b'')
-        self.set_headers(filelike)
         super()._set_streaming_content(value)
-
-    def set_headers(self, filelike):
-        """
-        Set some common response headers (Content-Length, Content-Type, and
-        Content-Disposition) based on the `filelike` response content.
-        """
-        encoding_map = {
-            'bzip2': 'application/x-bzip',
-            'gzip': 'application/gzip',
-            'xz': 'application/x-xz',
-        }
-        filename = getattr(filelike, 'name', None)
-        filename = filename if (isinstance(filename, str) and filename) else self.filename
-        if os.path.isabs(filename):
-            self.headers['Content-Length'] = os.path.getsize(filelike.name)
-        elif hasattr(filelike, 'getbuffer'):
-            self.headers['Content-Length'] = filelike.getbuffer().nbytes
-
-        if self.headers.get('Content-Type', '').startswith('text/html'):
-            if filename:
-                content_type, encoding = mimetypes.guess_type(filename)
-                # Encoding isn't set to prevent browsers from automatically
-                # uncompressing files.
-                content_type = encoding_map.get(encoding, content_type)
-                self.headers['Content-Type'] = content_type or 'application/octet-stream'
-            else:
-                self.headers['Content-Type'] = 'application/octet-stream'
-
-        filename = self.filename or os.path.basename(filename)
-        if filename:
-            disposition = 'attachment' if self.as_attachment else 'inline'
-            try:
-                filename.encode('ascii')
-                file_expr = 'filename="{}"'.format(filename)
-            except UnicodeEncodeError:
-                file_expr = "filename*=utf-8''{}".format(quote(filename))
-            self.headers['Content-Disposition'] = '{}; {}'.format(disposition, file_expr)
-        elif self.as_attachment:
-            self.headers['Content-Disposition'] = 'attachment'
 
 
 class HttpResponseRedirectBase(HttpResponse):
