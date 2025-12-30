@@ -13,6 +13,7 @@ from django.templatetags.static import static
 from django.utils import datetime_safe, formats
 from django.utils.datastructures import OrderedSet
 from django.utils.dates import MONTHS
+from django.utils.encoding import force_text
 from django.utils.formats import get_format
 from django.utils.html import format_html, html_safe
 from django.utils.regex_helper import _lazy_re_compile
@@ -223,11 +224,11 @@ class Widget(metaclass=MediaDefiningClass):
         """
         Return a value as it should appear when rendered in a template.
         """
-        if value == '' or value is None:
-            return None
+        if value is None:
+            value = ''
         if self.is_localized:
             return formats.localize_input(value)
-        return str(value)
+        return force_text(value)
 
     def get_context(self, name, value, attrs):
         return {
