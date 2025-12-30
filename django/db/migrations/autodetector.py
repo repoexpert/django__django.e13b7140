@@ -69,9 +69,6 @@ class MigrationAutodetector:
             return obj
         elif hasattr(obj, 'deconstruct'):
             deconstructed = obj.deconstruct()
-            if isinstance(obj, models.Field):
-                # we have a field which also returns a name
-                deconstructed = deconstructed[1:]
             path, args, kwargs = deconstructed
             return (
                 path,
@@ -83,20 +80,6 @@ class MigrationAutodetector:
             )
         else:
             return obj
-
-    def only_relation_agnostic_fields(self, fields):
-        """
-        Return a definition of the fields that ignores field names and
-        what related fields actually relate to. Used for detecting renames (as
-        the related fields change during renames).
-        """
-        fields_def = []
-        for name, field in sorted(fields.items()):
-            deconstruction = self.deep_deconstruct(field)
-            if field.remote_field and field.remote_field.model:
-                del deconstruction[2]['to']
-            fields_def.append(deconstruction)
-        return fields_def
 
     def _detect_changes(self, convert_apps=None, graph=None):
         """
@@ -155,7 +138,7 @@ class MigrationAutodetector:
                     self.new_model_keys.add((al, mn))
 
         # Renames have to come first
-        self.generate_renamed_models()
+        self.renamed_models = {}
 
         # Prepare lists of fields and generate through model map
         self._prepare_field_lists()
@@ -178,7 +161,6 @@ class MigrationAutodetector:
         self.generate_removed_constraints()
         self.generate_removed_indexes()
         # Generate field operations
-        self.generate_renamed_fields()
         self.generate_removed_fields()
         self.generate_added_fields()
         self.generate_altered_fields()
@@ -210,7 +192,7 @@ class MigrationAutodetector:
             for app_label, model_name in self.kept_model_keys
             for field_name in self.from_state.models[
                 app_label,
-                self.renamed_models.get((app_label, model_name), model_name)
+                model_name
             ].fields
         }
         self.new_field_keys = {
@@ -222,7 +204,7 @@ class MigrationAutodetector:
     def _generate_through_model_map(self):
         """Through model map generation."""
         for app_label, model_name in sorted(self.old_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             for field_name in old_model_state.fields:
                 old_field = self.old_apps.get_model(app_label, old_model_name)._meta.get_field(field_name)
@@ -459,52 +441,6 @@ class MigrationAutodetector:
         except LookupError:
             pass
         return item
-
-    def generate_renamed_models(self):
-        """
-        Find any renamed models, generate the operations for them, and remove
-        the old entry from the model lists. Must be run before other
-        model-level generation.
-        """
-        self.renamed_models = {}
-        self.renamed_models_rel = {}
-        added_models = self.new_model_keys - self.old_model_keys
-        for app_label, model_name in sorted(added_models):
-            model_state = self.to_state.models[app_label, model_name]
-            model_fields_def = self.only_relation_agnostic_fields(model_state.fields)
-
-            removed_models = self.old_model_keys - self.new_model_keys
-            for rem_app_label, rem_model_name in removed_models:
-                if rem_app_label == app_label:
-                    rem_model_state = self.from_state.models[rem_app_label, rem_model_name]
-                    rem_model_fields_def = self.only_relation_agnostic_fields(rem_model_state.fields)
-                    if model_fields_def == rem_model_fields_def:
-                        if self.questioner.ask_rename_model(rem_model_state, model_state):
-                            model_opts = self.new_apps.get_model(app_label, model_name)._meta
-                            dependencies = []
-                            for field in model_opts.get_fields():
-                                if field.is_relation:
-                                    dependencies.extend(self._get_dependencies_for_foreign_key(field))
-                            self.add_operation(
-                                app_label,
-                                operations.RenameModel(
-                                    old_name=rem_model_state.name,
-                                    new_name=model_state.name,
-                                ),
-                                dependencies=dependencies,
-                            )
-                            self.renamed_models[app_label, model_name] = rem_model_name
-                            renamed_models_rel_key = '%s.%s' % (
-                                rem_model_state.app_label,
-                                rem_model_state.name_lower,
-                            )
-                            self.renamed_models_rel[renamed_models_rel_key] = '%s.%s' % (
-                                model_state.app_label,
-                                model_state.name_lower,
-                            )
-                            self.old_model_keys.remove((rem_app_label, rem_model_name))
-                            self.old_model_keys.add((app_label, model_name))
-                            break
 
     def generate_created_models(self):
         """
@@ -815,44 +751,6 @@ class MigrationAutodetector:
                 ),
             )
 
-    def generate_renamed_fields(self):
-        """Work out renamed fields."""
-        self.renamed_fields = {}
-        for app_label, model_name, field_name in sorted(self.new_field_keys - self.old_field_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
-            old_model_state = self.from_state.models[app_label, old_model_name]
-            field = self.new_apps.get_model(app_label, model_name)._meta.get_field(field_name)
-            # Scan to see if this is actually a rename!
-            field_dec = self.deep_deconstruct(field)
-            for rem_app_label, rem_model_name, rem_field_name in sorted(self.old_field_keys - self.new_field_keys):
-                if rem_app_label == app_label and rem_model_name == model_name:
-                    old_field = old_model_state.fields[rem_field_name]
-                    old_field_dec = self.deep_deconstruct(old_field)
-                    if field.remote_field and field.remote_field.model and 'to' in old_field_dec[2]:
-                        old_rel_to = old_field_dec[2]['to']
-                        if old_rel_to in self.renamed_models_rel:
-                            old_field_dec[2]['to'] = self.renamed_models_rel[old_rel_to]
-                    old_field.set_attributes_from_name(rem_field_name)
-                    old_db_column = old_field.get_attname_column()[1]
-                    if (old_field_dec == field_dec or (
-                            # Was the field renamed and db_column equal to the
-                            # old field's column added?
-                            old_field_dec[0:2] == field_dec[0:2] and
-                            dict(old_field_dec[2], db_column=old_db_column) == field_dec[2])):
-                        if self.questioner.ask_rename(model_name, rem_field_name, field_name, field):
-                            self.add_operation(
-                                app_label,
-                                operations.RenameField(
-                                    model_name=model_name,
-                                    old_name=rem_field_name,
-                                    new_name=field_name,
-                                )
-                            )
-                            self.old_field_keys.remove((rem_app_label, rem_model_name, rem_field_name))
-                            self.old_field_keys.add((app_label, model_name, field_name))
-                            self.renamed_fields[app_label, model_name, field_name] = rem_field_name
-                            break
-
     def generate_added_fields(self):
         """Make AddField operations."""
         for app_label, model_name, field_name in sorted(self.new_field_keys - self.old_field_keys):
@@ -917,50 +815,11 @@ class MigrationAutodetector:
         """
         for app_label, model_name, field_name in sorted(self.old_field_keys & self.new_field_keys):
             # Did the field change?
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
-            old_field_name = self.renamed_fields.get((app_label, model_name, field_name), field_name)
+            old_model_name = model_name
+            old_field_name = field_name
             old_field = self.old_apps.get_model(app_label, old_model_name)._meta.get_field(old_field_name)
             new_field = self.new_apps.get_model(app_label, model_name)._meta.get_field(field_name)
             dependencies = []
-            # Implement any model renames on relations; these are handled by RenameModel
-            # so we need to exclude them from the comparison
-            if hasattr(new_field, "remote_field") and getattr(new_field.remote_field, "model", None):
-                rename_key = (
-                    new_field.remote_field.model._meta.app_label,
-                    new_field.remote_field.model._meta.model_name,
-                )
-                if rename_key in self.renamed_models:
-                    new_field.remote_field.model = old_field.remote_field.model
-                # Handle ForeignKey which can only have a single to_field.
-                remote_field_name = getattr(new_field.remote_field, 'field_name', None)
-                if remote_field_name:
-                    to_field_rename_key = rename_key + (remote_field_name,)
-                    if to_field_rename_key in self.renamed_fields:
-                        # Repoint both model and field name because to_field
-                        # inclusion in ForeignKey.deconstruct() is based on
-                        # both.
-                        new_field.remote_field.model = old_field.remote_field.model
-                        new_field.remote_field.field_name = old_field.remote_field.field_name
-                # Handle ForeignObjects which can have multiple from_fields/to_fields.
-                from_fields = getattr(new_field, 'from_fields', None)
-                if from_fields:
-                    from_rename_key = (app_label, model_name)
-                    new_field.from_fields = tuple([
-                        self.renamed_fields.get(from_rename_key + (from_field,), from_field)
-                        for from_field in from_fields
-                    ])
-                    new_field.to_fields = tuple([
-                        self.renamed_fields.get(rename_key + (to_field,), to_field)
-                        for to_field in new_field.to_fields
-                    ])
-                dependencies.extend(self._get_dependencies_for_foreign_key(new_field))
-            if hasattr(new_field, "remote_field") and getattr(new_field.remote_field, "through", None):
-                rename_key = (
-                    new_field.remote_field.through._meta.app_label,
-                    new_field.remote_field.through._meta.model_name,
-                )
-                if rename_key in self.renamed_models:
-                    new_field.remote_field.through = old_field.remote_field.through
             old_field_dec = self.deep_deconstruct(old_field)
             new_field_dec = self.deep_deconstruct(new_field)
             if old_field_dec != new_field_dec:
@@ -996,7 +855,7 @@ class MigrationAutodetector:
     def create_altered_indexes(self):
         option_name = operations.AddIndex.option_name
         for app_label, model_name in sorted(self.kept_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
 
@@ -1036,7 +895,7 @@ class MigrationAutodetector:
     def create_altered_constraints(self):
         option_name = operations.AddConstraint.option_name
         for app_label, model_name in sorted(self.kept_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
 
@@ -1095,19 +954,13 @@ class MigrationAutodetector:
     def _generate_altered_foo_together(self, operation):
         option_name = operation.option_name
         for app_label, model_name in sorted(self.kept_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
 
             # We run the old version through the field renames to account for those
             old_value = old_model_state.options.get(option_name)
-            old_value = {
-                tuple(
-                    self.renamed_fields.get((app_label, model_name, n), n)
-                    for n in unique
-                )
-                for unique in old_value
-            } if old_value else set()
+            old_value = set(old_value) if old_value else set()
 
             new_value = new_model_state.options.get(option_name)
             new_value = set(new_value) if new_value else set()
@@ -1138,7 +991,7 @@ class MigrationAutodetector:
     def generate_altered_db_table(self):
         models_to_check = self.kept_model_keys.union(self.kept_proxy_keys, self.kept_unmanaged_keys)
         for app_label, model_name in sorted(models_to_check):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
             old_db_table_name = old_model_state.options.get('db_table')
@@ -1168,7 +1021,7 @@ class MigrationAutodetector:
         )
 
         for app_label, model_name in sorted(models_to_check):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
             old_options = {
@@ -1190,7 +1043,7 @@ class MigrationAutodetector:
 
     def generate_altered_order_with_respect_to(self):
         for app_label, model_name in sorted(self.kept_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
             if (old_model_state.options.get("order_with_respect_to") !=
@@ -1217,7 +1070,7 @@ class MigrationAutodetector:
 
     def generate_altered_managers(self):
         for app_label, model_name in sorted(self.kept_model_keys):
-            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_name = model_name
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
             if old_model_state.managers != new_model_state.managers:

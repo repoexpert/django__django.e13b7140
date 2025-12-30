@@ -67,10 +67,6 @@ class MigrationQuestioner:
         """Was this field really renamed?"""
         return self.defaults.get("ask_rename", False)
 
-    def ask_rename_model(self, old_model_state, new_model_state):
-        """Was this model really renamed?"""
-        return self.defaults.get("ask_rename_model", False)
-
     def ask_merge(self, app_label):
         """Do you really want to merge these migrations?"""
         return self.defaults.get("ask_merge", False)
@@ -189,12 +185,6 @@ class InteractiveMigrationQuestioner(MigrationQuestioner):
         msg = "Did you rename %s.%s to %s.%s (a %s)? [y/N]"
         return self._boolean_input(msg % (model_name, old_name, model_name, new_name,
                                           field_instance.__class__.__name__), False)
-
-    def ask_rename_model(self, old_model_state, new_model_state):
-        """Was this model really renamed?"""
-        msg = "Did you rename the %s.%s model to %s? [y/N]"
-        return self._boolean_input(msg % (old_model_state.app_label, old_model_state.name,
-                                          new_model_state.name), False)
 
     def ask_merge(self, app_label):
         return self._boolean_input(
