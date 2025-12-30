@@ -70,24 +70,19 @@ class Command(BaseCommand):
                     if not table_name_filter(table_name):
                         continue
                 try:
-                    try:
-                        relations = connection.introspection.get_relations(cursor, table_name)
-                    except NotImplementedError:
-                        relations = {}
-                    try:
-                        constraints = connection.introspection.get_constraints(cursor, table_name)
-                    except NotImplementedError:
-                        constraints = {}
-                    primary_key_column = connection.introspection.get_primary_key_column(cursor, table_name)
-                    unique_columns = [
-                        c['columns'][0] for c in constraints.values()
-                        if c['unique'] and len(c['columns']) == 1
-                    ]
-                    table_description = connection.introspection.get_table_description(cursor, table_name)
-                except Exception as e:
-                    yield "# Unable to inspect table '%s'" % table_name
-                    yield "# The error was: %s" % e
-                    continue
+                    relations = connection.introspection.get_relations(cursor, table_name)
+                except NotImplementedError:
+                    relations = {}
+                try:
+                    constraints = connection.introspection.get_constraints(cursor, table_name)
+                except NotImplementedError:
+                    constraints = {}
+                primary_key_column = connection.introspection.get_primary_key_column(cursor, table_name)
+                unique_columns = [
+                    c['columns'][0] for c in constraints.values()
+                    if c['unique'] and len(c['columns']) == 1
+                ]
+                table_description = connection.introspection.get_table_description(cursor, table_name)
 
                 yield ''
                 yield ''
@@ -95,7 +90,7 @@ class Command(BaseCommand):
                 known_models.append(table2model(table_name))
                 used_column_names = []  # Holds column names used in the table so far
                 column_to_field_name = {}  # Maps column names to names of model fields
-                for row in table_description:
+                for row in connection.introspection.get_table_description(cursor, table_name):
                     comment_notes = []  # Holds Field notes, to be displayed in a Python comment.
                     extra_params = {}  # Holds Field parameters such as 'db_column'.
                     column_name = row.name
