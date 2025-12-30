@@ -33,9 +33,6 @@ class SafeString(str, SafeData):
             return SafeString(t)
         return t
 
-    def __str__(self):
-        return self
-
 
 SafeText = SafeString  # For backwards compatibility since Django 2.0.
 
