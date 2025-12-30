@@ -52,7 +52,6 @@ DEFAULT_LOGGING = {
     'loggers': {
         'django': {
             'handlers': ['console', 'mail_admins'],
-            'level': 'INFO',
         },
         'django.server': {
             'handlers': ['django.server'],
