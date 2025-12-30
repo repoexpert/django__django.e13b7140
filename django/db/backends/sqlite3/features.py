@@ -23,6 +23,7 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     atomic_transactions = False
     can_rollback_ddl = True
     can_create_inline_fk = False
+    supports_atomic_references_rename = False
     supports_paramstyle_pyformat = False
     can_clone_databases = True
     supports_temporal_subtraction = True
@@ -80,14 +81,6 @@ class DatabaseFeatures(BaseDatabaseFeatures):
                 },
             })
         return skips
-
-    @cached_property
-    def supports_atomic_references_rename(self):
-        # SQLite 3.28.0 bundled with MacOS 10.15 does not support renaming
-        # references atomically.
-        if platform.mac_ver()[0].startswith('10.15.') and Database.sqlite_version_info == (3, 28, 0):
-            return False
-        return Database.sqlite_version_info >= (3, 26, 0)
 
     @cached_property
     def introspected_field_types(self):
