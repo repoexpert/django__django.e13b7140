@@ -8,7 +8,6 @@ attributes of the resolved URL match.
 import functools
 import inspect
 import re
-import string
 from importlib import import_module
 from urllib.parse import quote
 
@@ -217,11 +216,6 @@ def _route_to_regex(route, is_endpoint=False):
         if not match:
             parts.append(re.escape(route))
             break
-        elif not set(match.group()).isdisjoint(string.whitespace):
-            raise ImproperlyConfigured(
-                "URL route '%s' cannot contain whitespace in angle brackets "
-                "<…>." % original_route
-            )
         parts.append(re.escape(route[:match.start()]))
         route = route[match.end():]
         parameter = match['parameter']
