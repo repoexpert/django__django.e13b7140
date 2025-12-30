@@ -98,8 +98,8 @@ def conditional_escape(text):
     """
     if isinstance(text, Promise):
         text = str(text)
-    if hasattr(text, '__html__'):
-        return text.__html__()
+    if isinstance(text, SafeData):
+        return text
     else:
         return escape(text)
 

@@ -9,13 +9,7 @@ from functools import wraps
 
 
 class SafeData:
-    def __html__(self):
-        """
-        Return the html representation of a string for interoperability.
-
-        This allows other template engines to understand Django's SafeData.
-        """
-        return self
+    pass
 
 
 class SafeString(str, SafeData):
