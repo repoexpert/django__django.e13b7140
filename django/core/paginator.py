@@ -127,8 +127,7 @@ class Paginator:
             warnings.warn(
                 'Pagination may yield inconsistent results with an unordered '
                 'object_list: {}.'.format(obj_list_repr),
-                UnorderedObjectListWarning,
-                stacklevel=3
+                UnorderedObjectListWarning
             )
 
     def get_elided_page_range(self, number=1, *, on_each_side=3, on_ends=2):
