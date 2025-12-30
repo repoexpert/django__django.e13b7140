@@ -544,7 +544,7 @@ class AlterTogetherOptionOperation(ModelOptionOperation):
         )
 
     def describe(self):
-        return "Alter %s for %s (%s constraint(s))" % (self.option_name, self.name, len(self.option_value or ''))
+        return "Alter %s for %s (%s constraint(s))" % (self.option_name, self.name, len(self.option_value))
 
     @property
     def migration_name_fragment(self):
