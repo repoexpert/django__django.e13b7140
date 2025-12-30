@@ -91,19 +91,18 @@ class SafeExceptionReporterFilter:
         value is a dictionary, recursively cleanse the keys in that dictionary.
         """
         try:
-            is_sensitive = self.hidden_settings.search(key)
+            if self.hidden_settings.search(key):
+                cleansed = self.cleansed_substitute
+            elif isinstance(value, dict):
+                cleansed = {k: self.cleanse_setting(k, v) for k, v in value.items()}
+            elif isinstance(value, list):
+                cleansed = [self.cleanse_setting('', v) for v in value]
+            elif isinstance(value, tuple):
+                cleansed = tuple([self.cleanse_setting('', v) for v in value])
+            else:
+                cleansed = value
         except TypeError:
-            is_sensitive = False
-
-        if is_sensitive:
-            cleansed = self.cleansed_substitute
-        elif isinstance(value, dict):
-            cleansed = {k: self.cleanse_setting(k, v) for k, v in value.items()}
-        elif isinstance(value, list):
-            cleansed = [self.cleanse_setting('', v) for v in value]
-        elif isinstance(value, tuple):
-            cleansed = tuple([self.cleanse_setting('', v) for v in value])
-        else:
+            # If the key isn't regex-able, just return as-is.
             cleansed = value
 
         if callable(cleansed):
