@@ -171,7 +171,7 @@ class FileDescriptor(DeferredAttribute):
 
         # The instance dict contains whatever was originally assigned
         # in __set__.
-        file = super().__get__(instance, cls)
+        file = instance.__dict__[self.field.name]
 
         # If this value is a string (instance.file = "path/to/file") or None
         # then we simply wrap it with the appropriate attribute class according
@@ -428,10 +428,9 @@ class ImageField(FileField):
         Dimensions can be forced to update with force=True, which is how
         ImageFileDescriptor.__set__ calls this method.
         """
-        # Nothing to update if the field doesn't have dimension fields or if
-        # the field is deferred.
+        # Nothing to update if the field doesn't have dimension fields.
         has_dimension_fields = self.width_field or self.height_field
-        if not has_dimension_fields or self.attname not in instance.__dict__:
+        if not has_dimension_fields:
             return
 
         # getattr will call the ImageFileDescriptor's __get__ method, which
