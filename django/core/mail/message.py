@@ -117,7 +117,7 @@ def sanitize_address(addr, encoding):
 
 
 class MIMEMixin:
-    def as_string(self, unixfrom=False, linesep='\n'):
+    def as_string(self, unixfrom=False):
         """Return the entire formatted message as a string.
         Optional `unixfrom' when True, means include the Unix From_ envelope
         header.
@@ -127,10 +127,10 @@ class MIMEMixin:
         """
         fp = StringIO()
         g = generator.Generator(fp, mangle_from_=False)
-        g.flatten(self, unixfrom=unixfrom, linesep=linesep)
+        g.flatten(self, unixfrom=unixfrom)
         return fp.getvalue()
 
-    def as_bytes(self, unixfrom=False, linesep='\n'):
+    def as_bytes(self, unixfrom=False):
         """Return the entire formatted message as bytes.
         Optional `unixfrom' when True, means include the Unix From_ envelope
         header.
@@ -140,7 +140,7 @@ class MIMEMixin:
         """
         fp = BytesIO()
         g = generator.BytesGenerator(fp, mangle_from_=False)
-        g.flatten(self, unixfrom=unixfrom, linesep=linesep)
+        g.flatten(self, unixfrom=unixfrom)
         return fp.getvalue()
 
 
