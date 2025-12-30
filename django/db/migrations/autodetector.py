@@ -91,7 +91,7 @@ class MigrationAutodetector:
         the related fields change during renames).
         """
         fields_def = []
-        for name, field in sorted(fields.items()):
+        for name, field in fields.items():
             deconstruction = self.deep_deconstruct(field)
             if field.remote_field and field.remote_field.model:
                 del deconstruction[2]['to']
