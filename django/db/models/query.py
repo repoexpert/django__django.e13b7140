@@ -372,7 +372,6 @@ class QuerySet:
         """
         if self.query.distinct_fields:
             raise NotImplementedError("aggregate() + distinct(fields) not implemented.")
-        self._validate_values_are_expressions((*args, *kwargs.values()), method_name='aggregate')
         for arg in args:
             # The default_alias property raises TypeError if default_alias
             # can't be set automatically or AttributeError if it isn't an
@@ -1096,7 +1095,6 @@ class QuerySet:
         return self._annotate(args, kwargs, select=False)
 
     def _annotate(self, args, kwargs, select=True):
-        self._validate_values_are_expressions(args + tuple(kwargs.values()), method_name='annotate')
         annotations = {}
         for arg in args:
             # The default_alias property may raise a TypeError.
@@ -1379,17 +1377,6 @@ class QuerySet:
         example, qs[1:]._has_filters() -> False.
         """
         return self.query.has_filters()
-
-    @staticmethod
-    def _validate_values_are_expressions(values, method_name):
-        invalid_args = sorted(str(arg) for arg in values if not hasattr(arg, 'resolve_expression'))
-        if invalid_args:
-            raise TypeError(
-                'QuerySet.%s() received non-expression(s): %s.' % (
-                    method_name,
-                    ', '.join(invalid_args),
-                )
-            )
 
     def _not_support_combined_queries(self, operation_name):
         if self.query.combinator:
