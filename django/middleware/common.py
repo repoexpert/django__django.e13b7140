@@ -107,11 +107,6 @@ class CommonMiddleware(MiddlewareMixin):
         if response.status_code == 404 and self.should_redirect_with_slash(request):
             return self.response_redirect_class(self.get_full_path_with_slash(request))
 
-        # Add the Content-Length header to non-streaming responses if not
-        # already set.
-        if not response.streaming and not response.has_header('Content-Length'):
-            response.headers['Content-Length'] = str(len(response.content))
-
         return response
 
 
