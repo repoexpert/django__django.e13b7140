@@ -73,6 +73,14 @@ class PasswordResetTokenGenerator:
         # timestamp is number of seconds since 2001-1-1. Converted to base 36,
         # this gives us a 6 digit string until about 2069.
         ts_b36 = int_to_base36(timestamp)
+
+        # By hashing on the internal state of the user and using state
+        # that is sure to change (the password salt will change as soon as
+        # the password is set, at least for current Django auth, and
+        # last_login will also change), we produce a hash that will be
+        # invalid as soon as it is used.
+        # We limit the hash to 20 chars to keep URL short
+
         hash_string = salted_hmac(
             self.key_salt,
             self._make_hash_value(user, timestamp),
@@ -81,30 +89,13 @@ class PasswordResetTokenGenerator:
             # legacy argument and replace with:
             #   algorithm=self.algorithm,
             algorithm='sha1' if legacy else self.algorithm,
-        ).hexdigest()[::2]  # Limit to shorten the URL.
+        ).hexdigest()[::2]
         return "%s-%s" % (ts_b36, hash_string)
 
     def _make_hash_value(self, user, timestamp):
-        """
-        Hash the user's primary key, email (if available), and some user state
-        that's sure to change after a password reset to produce a token that is
-        invalidated when it's used:
-        1. The password field will change upon a password reset (even if the
-           same password is chosen, due to password salting).
-        2. The last_login field will usually be updated very shortly after
-           a password reset.
-        Failing those things, settings.PASSWORD_RESET_TIMEOUT eventually
-        invalidates the token.
-
-        Running this data through salted_hmac() prevents password cracking
-        attempts using the reset token, provided the secret isn't compromised.
-        """
-        # Truncate microseconds so that tokens are consistent even if the
-        # database doesn't support microseconds.
+        # Ensure results are consistent across DB backends
         login_timestamp = '' if user.last_login is None else user.last_login.replace(microsecond=0, tzinfo=None)
-        email_field = user.get_email_field_name()
-        email = getattr(user, email_field, '') or ''
-        return f'{user.pk}{user.password}{login_timestamp}{timestamp}{email}'
+        return str(user.pk) + user.password + str(login_timestamp) + str(timestamp)
 
     def _num_seconds(self, dt):
         return int((dt - datetime(2001, 1, 1)).total_seconds())
