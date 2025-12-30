@@ -560,7 +560,7 @@ class ModelState:
                 for base in self.bases
             )
         except LookupError:
-            raise InvalidBasesError("Cannot resolve one or more bases from %r" % (self.bases,))
+            raise InvalidBasesError("Cannot resolve one or more bases from %r" % self.bases)
         # Clone fields for the body, add other bits.
         body = {name: field.clone() for name, field in self.fields.items()}
         body['Meta'] = meta
