@@ -105,7 +105,7 @@ class BaseFormSet:
         """
         return True
 
-    @cached_property
+    @property
     def management_form(self):
         """Return the ManagementForm instance for this FormSet."""
         if self.is_bound:
