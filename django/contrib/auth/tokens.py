@@ -101,7 +101,7 @@ class PasswordResetTokenGenerator:
         """
         # Truncate microseconds so that tokens are consistent even if the
         # database doesn't support microseconds.
-        login_timestamp = '' if user.last_login is None else user.last_login.replace(microsecond=0, tzinfo=None)
+        login_timestamp = user.last_login.replace(microsecond=0, tzinfo=None)
         email_field = user.get_email_field_name()
         email = getattr(user, email_field, '') or ''
         return f'{user.pk}{user.password}{login_timestamp}{timestamp}{email}'
