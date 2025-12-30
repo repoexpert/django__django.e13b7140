@@ -8,7 +8,6 @@ from django.conf import settings
 from django.core.exceptions import (
     FieldDoesNotExist, ImproperlyConfigured, ValidationError,
 )
-from django.utils.functional import lazy
 from django.utils.html import format_html, format_html_join
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext as _, ngettext
@@ -75,7 +74,7 @@ def password_validators_help_texts(password_validators=None):
     return help_texts
 
 
-def _password_validators_help_text_html(password_validators=None):
+def password_validators_help_text_html(password_validators=None):
     """
     Return an HTML string with all help texts of all configured validators
     in an <ul>.
@@ -83,9 +82,6 @@ def _password_validators_help_text_html(password_validators=None):
     help_texts = password_validators_help_texts(password_validators)
     help_items = format_html_join('', '<li>{}</li>', ((help_text,) for help_text in help_texts))
     return format_html('<ul>{}</ul>', help_items) if help_items else ''
-
-
-password_validators_help_text_html = lazy(_password_validators_help_text_html, str)
 
 
 class MinimumLengthValidator:
