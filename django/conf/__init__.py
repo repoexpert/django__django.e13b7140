@@ -182,6 +182,7 @@ class Settings:
                 if (setting in tuple_settings and
                         not isinstance(setting_value, (list, tuple))):
                     raise ImproperlyConfigured("The %s setting must be a list or a tuple. " % setting)
+
                 setattr(self, setting, setting_value)
                 self._explicit_settings.add(setting)
 
@@ -259,10 +260,10 @@ class UserSettingsHolder:
         )
 
     def is_overridden(self, setting):
-        deleted = (setting in self._deleted)
-        set_locally = (setting in self.__dict__)
-        set_on_default = getattr(self.default_settings, 'is_overridden', lambda s: False)(setting)
-        return deleted or set_locally or set_on_default
+        if setting in self._deleted:
+            return False
+        else:
+            return self.default_settings.is_overridden(setting)
 
     def __repr__(self):
         return '<%(cls)s>' % {
