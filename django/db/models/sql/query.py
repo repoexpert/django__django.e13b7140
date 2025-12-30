@@ -1138,7 +1138,7 @@ class Query(BaseExpression):
                     not check_rel_lookup_compatibility(value.model, opts, field)):
                 raise ValueError(
                     'Cannot use QuerySet for "%s": Use a QuerySet for "%s".' %
-                    (value.model._meta.object_name, opts.object_name)
+                    (value.model._meta.model_name, opts.object_name)
                 )
             elif hasattr(value, '_meta'):
                 self.check_query_object_type(value, opts, field)
