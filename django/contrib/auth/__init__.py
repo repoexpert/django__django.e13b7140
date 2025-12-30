@@ -54,12 +54,6 @@ def _clean_credentials(credentials):
     return credentials
 
 
-def _get_user_session_key(request):
-    # This value in the session is always serialized to a string, so we need
-    # to convert it back to Python whenever we access it.
-    return get_user_model()._meta.pk.to_python(request.session[SESSION_KEY])
-
-
 @sensitive_variables('credentials')
 def authenticate(request=None, **credentials):
     """
@@ -100,7 +94,7 @@ def login(request, user, backend=None):
         session_auth_hash = user.get_session_auth_hash()
 
     if SESSION_KEY in request.session:
-        if _get_user_session_key(request) != user.pk or (
+        if request.session[SESSION_KEY] != user.pk or (
                 session_auth_hash and
                 not constant_time_compare(request.session.get(HASH_SESSION_KEY, ''), session_auth_hash)):
             # To avoid reusing another user's session, create a new, empty
@@ -126,7 +120,7 @@ def login(request, user, backend=None):
         if not isinstance(backend, str):
             raise TypeError('backend must be a dotted import path string (got %r).' % backend)
 
-    request.session[SESSION_KEY] = user._meta.pk.value_to_string(user)
+    request.session[SESSION_KEY] = user.pk
     request.session[BACKEND_SESSION_KEY] = backend
     request.session[HASH_SESSION_KEY] = session_auth_hash
     if hasattr(request, 'user'):
@@ -174,7 +168,7 @@ def get_user(request):
     from .models import AnonymousUser
     user = None
     try:
-        user_id = _get_user_session_key(request)
+        user_id = request.session[SESSION_KEY]
         backend_path = request.session[BACKEND_SESSION_KEY]
     except KeyError:
         pass
