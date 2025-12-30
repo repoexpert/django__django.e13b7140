@@ -204,21 +204,9 @@ class AppConfig:
             # an app module. Provide a nice error message in both cases.
             mod_path, _, cls_name = entry.rpartition('.')
             if mod_path and cls_name[0].isupper():
-                # We could simply re-trigger the string import exception, but
-                # we're going the extra mile and providing a better error
-                # message for typos in INSTALLED_APPS.
-                # This may raise ImportError, which is the best exception
-                # possible if the module at mod_path cannot be imported.
-                mod = import_module(mod_path)
-                candidates = [
-                    repr(name)
-                    for name, candidate in inspect.getmembers(mod, inspect.isclass)
-                    if issubclass(candidate, cls) and candidate is not cls
-                ]
-                msg = "Module '%s' does not contain a '%s' class." % (mod_path, cls_name)
-                if candidates:
-                    msg += ' Choices are: %s.' % ', '.join(candidates)
-                raise ImportError(msg)
+                # If importing as an app module failed, that error probably
+                # contains the most informative traceback. Trigger it again.
+                import_module(entry)
             else:
                 # Re-trigger the module import exception.
                 import_module(entry)
