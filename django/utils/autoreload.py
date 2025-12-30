@@ -32,7 +32,6 @@ logger = logging.getLogger('django.utils.autoreload')
 # This means that any future modifications aren't caught. Keep a list of these
 # file paths to allow watching them in the future.
 _error_files = []
-_exception = None
 
 try:
     import termios
@@ -59,13 +58,11 @@ def is_django_path(path):
 def check_errors(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
-        global _exception
         try:
             fn(*args, **kwargs)
-        except Exception:
-            _exception = sys.exc_info()
-
-            et, ev, tb = _exception
+        except (ImportError, IndentationError, NameError, SyntaxError,
+                TypeError, AttributeError):
+            et, ev, tb = sys.exc_info()
 
             if getattr(ev, 'filename', None) is None:
                 # get the filename from the last item in the stack
@@ -79,12 +76,6 @@ def check_errors(fn):
             raise
 
     return wrapper
-
-
-def raise_last_exception():
-    global _exception
-    if _exception is not None:
-        raise _exception[1]
 
 
 def ensure_echo_on():
