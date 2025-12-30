@@ -402,9 +402,10 @@ class ModelState:
                 continue
             if isinstance(field, models.OrderWrt):
                 continue
-            name = field.name
+            name, path, args, kwargs = field.deconstruct()
+            field_class = import_string(path)
             try:
-                fields.append((name, field.clone()))
+                fields.append((name, field_class(*args, **kwargs)))
             except TypeError as e:
                 raise TypeError("Couldn't reconstruct field %s on %s: %s" % (
                     name,
@@ -413,9 +414,10 @@ class ModelState:
                 ))
         if not exclude_rels:
             for field in model._meta.local_many_to_many:
-                name = field.name
+                name, path, args, kwargs = field.deconstruct()
+                field_class = import_string(path)
                 try:
-                    fields.append((name, field.clone()))
+                    fields.append((name, field_class(*args, **kwargs)))
                 except TypeError as e:
                     raise TypeError("Couldn't reconstruct m2m field %s on %s: %s" % (
                         name,
@@ -521,6 +523,13 @@ class ModelState:
             managers,
         )
 
+    def construct_fields(self):
+        "Deep-clone the fields using deconstruction"
+        for name, field in self.fields:
+            _, path, args, kwargs = field.deconstruct()
+            field_class = import_string(path)
+            yield name, field_class(*args, **kwargs)
+
     def construct_managers(self):
         """Deep-clone the managers using deconstruction."""
         # Sort all managers by their creation counter
@@ -561,8 +570,8 @@ class ModelState:
             )
         except LookupError:
             raise InvalidBasesError("Cannot resolve one or more bases from %r" % (self.bases,))
-        # Clone fields for the body, add other bits.
-        body = {name: field.clone() for name, field in self.fields.items()}
+        # Turn fields into a dict for the body, add other bits
+        body = dict(self.construct_fields())
         body['Meta'] = meta
         body['__module__'] = "__fake__"
 
