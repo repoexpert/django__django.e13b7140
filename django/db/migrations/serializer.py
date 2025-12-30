@@ -171,11 +171,8 @@ class FunctoolsPartialSerializer(BaseSerializer):
         # Add any imports needed by arguments
         imports = {'import functools', *func_imports, *args_imports, *keywords_imports}
         return (
-            'functools.%s(%s, *%s, **%s)' % (
-                self.value.__class__.__name__,
-                func_string,
-                args_string,
-                keywords_string,
+            "functools.partial(%s, *%s, **%s)" % (
+                func_string, args_string, keywords_string,
             ),
             imports,
         )
@@ -308,7 +305,7 @@ class Serializer:
         float: FloatSerializer,
         (bool, int, type(None), bytes, str, range): BaseSimpleSerializer,
         decimal.Decimal: DecimalSerializer,
-        (functools.partial, functools.partialmethod): FunctoolsPartialSerializer,
+        functools.partial: FunctoolsPartialSerializer,
         (types.FunctionType, types.BuiltinFunctionType, types.MethodType): FunctionTypeSerializer,
         collections.abc.Iterable: IterableSerializer,
         (COMPILED_REGEX_TYPE, RegexObject): RegexSerializer,
