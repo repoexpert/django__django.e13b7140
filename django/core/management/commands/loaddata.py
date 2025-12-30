@@ -107,16 +107,6 @@ class Command(BaseCommand):
             self.compression_formats['lzma'] = (lzma.LZMAFile, 'r')
             self.compression_formats['xz'] = (lzma.LZMAFile, 'r')
 
-        # Django's test suite repeatedly tries to load initial_data fixtures
-        # from apps that don't have any fixtures. Because disabling constraint
-        # checks can be expensive on some database (especially MSSQL), bail
-        # out early if no fixtures are found.
-        for fixture_label in fixture_labels:
-            if self.find_fixtures(fixture_label):
-                break
-        else:
-            return
-
         with connection.constraint_checks_disabled():
             self.objs_with_deferred_fields = []
             for fixture_label in fixture_labels:
