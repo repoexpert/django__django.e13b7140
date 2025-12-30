@@ -17,7 +17,7 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     test_db_allows_multiple_connections = False
     supports_unspecified_pk = True
     supports_timezones = False
-    max_query_params = 999
+    supports_1000_query_parameters = False
     supports_mixed_date_datetime_comparisons = False
     supports_transactions = True
     atomic_transactions = False

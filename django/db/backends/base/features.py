@@ -99,8 +99,8 @@ class BaseDatabaseFeatures:
     # Does the backend orders NULLS FIRST by default?
     order_by_nulls_first = False
 
-    # The database's limit on the number of query parameters.
-    max_query_params = None
+    # Is there a 1000 item limit on query parameters?
+    supports_1000_query_parameters = True
 
     # Can an object have an autoincrement primary key of 0?
     allows_auto_pk_0 = True
