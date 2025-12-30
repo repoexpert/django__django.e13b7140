@@ -2030,8 +2030,8 @@ class Query(BaseExpression):
                     seen_models.add(model)
 
         group_by = list(self.select)
-        if self.annotation_select:
-            for alias, annotation in self.annotation_select.items():
+        if self.annotations:
+            for alias, annotation in self.annotations.items():
                 signature = inspect.signature(annotation.get_group_by_cols)
                 if 'alias' not in signature.parameters:
                     annotation_class = annotation.__class__
