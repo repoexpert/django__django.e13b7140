@@ -516,9 +516,8 @@ class MigrationAutodetector:
         Defer any model options that refer to collections of fields that might
         be deferred (e.g. unique_together, index_together).
         """
-        old_keys = self.old_model_keys | self.old_unmanaged_keys
-        added_models = self.new_model_keys - old_keys
-        added_unmanaged_models = self.new_unmanaged_keys - old_keys
+        added_models = self.new_model_keys - self.old_model_keys
+        added_unmanaged_models = self.new_unmanaged_keys - self.old_unmanaged_keys
         all_added_models = chain(
             sorted(added_models, key=self.swappable_first_key, reverse=True),
             sorted(added_unmanaged_models, key=self.swappable_first_key, reverse=True)
@@ -723,13 +722,22 @@ class MigrationAutodetector:
         Also bring forward removal of any model options that refer to
         collections of fields - the inverse of generate_created_models().
         """
-        new_keys = self.new_model_keys | self.new_unmanaged_keys
-        deleted_models = self.old_model_keys - new_keys
-        deleted_unmanaged_models = self.old_unmanaged_keys - new_keys
+        deleted_models = self.old_model_keys - self.new_model_keys
+        deleted_unmanaged_models = self.old_unmanaged_keys - self.new_unmanaged_keys
         all_deleted_models = chain(sorted(deleted_models), sorted(deleted_unmanaged_models))
         for app_label, model_name in all_deleted_models:
             model_state = self.from_state.models[app_label, model_name]
             model = self.old_apps.get_model(app_label, model_name)
+            if not model._meta.managed:
+                self.add_operation(
+                    app_label,
+                    operations.DeleteModel(
+                        name=model_state.name,
+                    ),
+                )
+                # Skip here, no need to handle fields for unmanaged models
+                continue
+
             # Gather related fields
             related_fields = {}
             for field in model._meta.local_fields:
@@ -1158,14 +1166,7 @@ class MigrationAutodetector:
         operation to represent them in state changes (in case Python code in
         migrations needs them).
         """
-        models_to_check = self.kept_model_keys.union(
-            self.kept_proxy_keys,
-            self.kept_unmanaged_keys,
-            # unmanaged converted to managed
-            self.old_unmanaged_keys & self.new_model_keys,
-            # managed converted to unmanaged
-            self.old_model_keys & self.new_unmanaged_keys,
-        )
+        models_to_check = self.kept_model_keys.union(self.kept_proxy_keys).union(self.kept_unmanaged_keys)
 
         for app_label, model_name in sorted(models_to_check):
             old_model_name = self.renamed_models.get((app_label, model_name), model_name)
