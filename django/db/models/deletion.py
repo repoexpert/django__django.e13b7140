@@ -430,14 +430,15 @@ class Collector:
                 if count:
                     deleted_counter[model._meta.label] += count
 
+            # send post_delete signals
+            for model, obj in self.instances_with_model():
                 if not model._meta.auto_created:
-                    for obj in instances:
-                        signals.post_delete.send(
-                            sender=model, instance=obj, using=self.using
-                        )
+                    signals.post_delete.send(
+                        sender=model, instance=obj, using=self.using
+                    )
 
         # update collected instances
-        for instances_for_fieldvalues in self.field_updates.values():
+        for model, instances_for_fieldvalues in self.field_updates.items():
             for (field, value), instances in instances_for_fieldvalues.items():
                 for obj in instances:
                     setattr(obj, field.attname, value)
