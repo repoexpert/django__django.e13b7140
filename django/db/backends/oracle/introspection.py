@@ -328,7 +328,7 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
                 'foreign_key': None,
                 'check': False,
                 'index': True,
-                'type': 'idx' if type_ == 'normal' else type_,
+                'type': 'btree' if type_ == 'normal' else type_,
                 'columns': columns.split(','),
                 'orders': orders.split(','),
             }
