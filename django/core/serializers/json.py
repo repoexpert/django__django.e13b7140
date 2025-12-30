@@ -12,7 +12,6 @@ from django.core.serializers.python import (
     Deserializer as PythonDeserializer, Serializer as PythonSerializer,
 )
 from django.utils.duration import duration_iso_string
-from django.utils.functional import Promise
 from django.utils.timezone import is_aware
 
 
@@ -99,7 +98,7 @@ class DjangoJSONEncoder(json.JSONEncoder):
             return r
         elif isinstance(o, datetime.timedelta):
             return duration_iso_string(o)
-        elif isinstance(o, (decimal.Decimal, uuid.UUID, Promise)):
+        elif isinstance(o, (decimal.Decimal, uuid.UUID)):
             return str(o)
         else:
             return super().default(o)
