@@ -41,7 +41,7 @@ from django.http.response import HttpResponseBase
 from django.template.response import SimpleTemplateResponse, TemplateResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.http import urlencode
 from django.utils.safestring import mark_safe
 from django.utils.text import (
@@ -1525,9 +1525,9 @@ class ModelAdmin(BaseModelAdmin):
         Create a message informing the user that the object doesn't exist
         and return a redirect to the admin index page.
         """
-        msg = _('%(name)s with ID “%(key)s” doesn’t exist. Perhaps it was deleted?') % {
+        msg = _("%(name)s with ID %(key)s doesn't exist. Perhaps it was deleted?") % {
             'name': opts.verbose_name,
-            'key': unquote(object_id),
+            'key': escape(object_id),
         }
         self.message_user(request, msg, messages.WARNING)
         url = reverse('admin:index', current_app=self.admin_site.name)
