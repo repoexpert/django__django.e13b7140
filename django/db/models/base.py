@@ -1036,7 +1036,7 @@ class Model(metaclass=ModelBase):
 
         unique_togethers = [(self.__class__, self._meta.unique_together)]
         constraints = [(self.__class__, self._meta.total_unique_constraints)]
-        for parent_class in self._meta.get_parent_list():
+        for parent_class in self._meta.parents.keys():
             if parent_class._meta.unique_together:
                 unique_togethers.append((parent_class, parent_class._meta.unique_together))
             if parent_class._meta.total_unique_constraints:
@@ -1062,7 +1062,7 @@ class Model(metaclass=ModelBase):
         # the list of checks.
 
         fields_with_class = [(self.__class__, self._meta.local_fields)]
-        for parent_class in self._meta.get_parent_list():
+        for parent_class in self._meta.parents.keys():
             fields_with_class.append((parent_class, parent_class._meta.local_fields))
 
         for model_class, fields in fields_with_class:
