@@ -83,7 +83,6 @@ class BaseForm:
         # Instances should always modify self.fields; they should not modify
         # self.base_fields.
         self.fields = copy.deepcopy(self.base_fields)
-        self._bound_fields_cache = {}
         self.order_fields(self.field_order if field_order is None else field_order)
 
         if use_required_attribute is not None:
@@ -159,9 +158,7 @@ class BaseForm:
                     ', '.join(sorted(self.fields)),
                 )
             )
-        if name not in self._bound_fields_cache:
-            self._bound_fields_cache[name] = field.get_bound_field(self, name)
-        return self._bound_fields_cache[name]
+        return field.get_bound_field(self, name)
 
     @property
     def errors(self):
