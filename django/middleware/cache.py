@@ -66,7 +66,6 @@ class UpdateCacheMiddleware(MiddlewareMixin):
     def __init__(self, get_response=None):
         super().__init__(get_response)
         self.cache_timeout = settings.CACHE_MIDDLEWARE_SECONDS
-        self.page_timeout = None
         self.key_prefix = settings.CACHE_MIDDLEWARE_KEY_PREFIX
         self.cache_alias = settings.CACHE_MIDDLEWARE_ALIAS
         self.cache = caches[self.cache_alias]
@@ -92,18 +91,15 @@ class UpdateCacheMiddleware(MiddlewareMixin):
         if 'private' in response.get('Cache-Control', ()):
             return response
 
-        # Page timeout takes precedence over the "max-age" and the default
-        # cache timeout.
-        timeout = self.page_timeout
+        # Try to get the timeout from the "max-age" section of the "Cache-
+        # Control" header before reverting to using the default cache_timeout
+        # length.
+        timeout = get_max_age(response)
         if timeout is None:
-            # The timeout from the "max-age" section of the "Cache-Control"
-            # header takes precedence over the default cache timeout.
-            timeout = get_max_age(response)
-            if timeout is None:
-                timeout = self.cache_timeout
-            elif timeout == 0:
-                # max-age was set to 0, don't cache.
-                return response
+            timeout = self.cache_timeout
+        elif timeout == 0:
+            # max-age was set to 0, don't bother caching.
+            return response
         patch_response_headers(response, timeout)
         if timeout and response.status_code == 200:
             cache_key = learn_cache_key(request, response, timeout, self.key_prefix, cache=self.cache)
@@ -170,7 +166,7 @@ class CacheMiddleware(UpdateCacheMiddleware, FetchFromCacheMiddleware):
     """
     # RemovedInDjango40Warning: when the deprecation ends, replace with:
     #   def __init__(self, get_response, cache_timeout=None, page_timeout=None, **kwargs):
-    def __init__(self, get_response=None, cache_timeout=None, page_timeout=None, **kwargs):
+    def __init__(self, get_response=None, cache_timeout=None, **kwargs):
         super().__init__(get_response)
         # We need to differentiate between "provided, but using default value",
         # and "not provided". If the value is provided using a default, then
@@ -195,4 +191,3 @@ class CacheMiddleware(UpdateCacheMiddleware, FetchFromCacheMiddleware):
 
         if cache_timeout is not None:
             self.cache_timeout = cache_timeout
-        self.page_timeout = page_timeout
