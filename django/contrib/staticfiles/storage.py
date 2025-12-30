@@ -376,7 +376,7 @@ class ManifestFilesMixin(HashedFilesMixin):
         try:
             with self.open(self.manifest_name) as manifest:
                 return manifest.read().decode()
-        except FileNotFoundError:
+        except OSError:
             return None
 
     def load_manifest(self):
