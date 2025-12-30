@@ -278,7 +278,7 @@ class Command(BaseCommand):
                     has_unsupported_constraint = True
                 columns = [x for x in columns if x is not None]
                 if len(columns) > 1:
-                    unique_together.append(str(tuple(column_to_field_name[c] for c in columns)))
+                    unique_together.append('(' + str(tuple(column_to_field_name[c] for c in columns)) + ')')
         if is_view:
             managed_comment = "  # Created from a view. Don't remove."
         elif is_partition:
