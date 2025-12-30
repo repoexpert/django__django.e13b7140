@@ -124,10 +124,13 @@ class BaseContext:
         """
         Compare two contexts by comparing theirs 'dicts' attributes.
         """
-        if not isinstance(other, BaseContext):
-            return NotImplemented
-        # flatten dictionaries because they can be put in a different order.
-        return self.flatten() == other.flatten()
+        if isinstance(other, BaseContext):
+            # because dictionaries can be put in different order
+            # we have to flatten them like in templates
+            return self.flatten() == other.flatten()
+
+        # if it's not comparable return false
+        return False
 
 
 class Context(BaseContext):

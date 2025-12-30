@@ -179,7 +179,10 @@ class OGRGeometry(GDALBase):
 
     def __eq__(self, other):
         "Is this Geometry equal to the other?"
-        return isinstance(other, OGRGeometry) and self.equals(other)
+        if isinstance(other, OGRGeometry):
+            return self.equals(other)
+        else:
+            return False
 
     def __str__(self):
         "WKT is used for the string representation."

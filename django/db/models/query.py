@@ -1617,12 +1617,12 @@ class Prefetch:
         return None
 
     def __eq__(self, other):
-        if not isinstance(other, Prefetch):
-            return NotImplemented
-        return self.prefetch_to == other.prefetch_to
+        if isinstance(other, Prefetch):
+            return self.prefetch_to == other.prefetch_to
+        return False
 
     def __hash__(self):
-        return hash((self.__class__, self.prefetch_to))
+        return hash(self.__class__) ^ hash(self.prefetch_to)
 
 
 def normalize_prefetch_lookups(lookups, prefix=None):

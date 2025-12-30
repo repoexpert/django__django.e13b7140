@@ -66,11 +66,11 @@ class Node:
         return other in self.children
 
     def __eq__(self, other):
-        return (
-            self.__class__ == other.__class__ and
-            (self.connector, self.negated) == (other.connector, other.negated) and
-            self.children == other.children
-        )
+        if self.__class__ != other.__class__:
+            return False
+        if (self.connector, self.negated) == (other.connector, other.negated):
+            return self.children == other.children
+        return False
 
     def __hash__(self):
         return hash((self.__class__, self.connector, self.negated, *make_hashable(self.children)))
