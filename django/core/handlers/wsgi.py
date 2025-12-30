@@ -145,7 +145,7 @@ class WSGIHandler(base.BaseHandler):
             # .close on the response, but on the file wrapper. Patch it to use
             # response.close instead which takes care of closing all files.
             response.file_to_stream.close = response.close
-            response = environ['wsgi.file_wrapper'](response.file_to_stream, response.block_size)
+            response = environ['wsgi.file_wrapper'](response.file_to_stream)
         return response
 
 
