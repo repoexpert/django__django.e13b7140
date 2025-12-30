@@ -59,18 +59,9 @@ class Lookup:
             sqls, sqls_params = ['%s'] * len(params), params
         return sqls, sqls_params
 
-    def get_source_expressions(self):
-        if self.rhs_is_direct_value():
-            return [self.lhs]
-        return [self.lhs, self.rhs]
-
-    def set_source_expressions(self, new_exprs):
-        if len(new_exprs) == 1:
-            self.lhs = new_exprs[0]
-        else:
-            self.lhs, self.rhs = new_exprs
-
     def get_prep_lookup(self):
+        if hasattr(self.rhs, '_prepare'):
+            return self.rhs._prepare(self.lhs.output_field)
         if hasattr(self.rhs, 'resolve_expression'):
             return self.rhs
         if self.prepare_rhs and hasattr(self.lhs.output_field, 'get_prep_value'):
@@ -139,10 +130,6 @@ class Lookup:
     @cached_property
     def contains_over_clause(self):
         return self.lhs.contains_over_clause or getattr(self.rhs, 'contains_over_clause', False)
-
-    @property
-    def is_summary(self):
-        return self.lhs.is_summary or getattr(self.rhs, 'is_summary', False)
 
     @property
     def identity(self):
