@@ -2,7 +2,7 @@
 #
 # The *_FORMAT strings use the Django date format syntax,
 # see https://docs.djangoproject.com/en/dev/ref/templates/builtins/#date
-DATE_FORMAT = r'Y\k\o N j\a'
+DATE_FORMAT = r'Yeko M\re\n d\a'
 TIME_FORMAT = 'H:i'
 DATETIME_FORMAT = r'Y\k\o N j\a, H:i'
 YEAR_MONTH_FORMAT = r'Y\k\o F'
