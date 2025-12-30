@@ -138,7 +138,7 @@ class MIMEMixin:
         This overrides the default as_bytes() implementation to not mangle
         lines that begin with 'From '. See bug #13433 for details.
         """
-        fp = BytesIO()
+        fp = six.BytesIO()
         g = generator.BytesGenerator(fp, mangle_from_=False)
         g.flatten(self, unixfrom=unixfrom, linesep=linesep)
         return fp.getvalue()
