@@ -28,7 +28,6 @@ class EngineHandler:
             self._templates = settings.TEMPLATES
 
         templates = {}
-        backend_names = []
         for tpl in self._templates:
             try:
                 # This will raise an exception if 'BACKEND' doesn't exist or
@@ -49,9 +48,8 @@ class EngineHandler:
             }
 
             templates[tpl['NAME']] = tpl
-            backend_names.append(tpl['NAME'])
 
-        counts = Counter(backend_names)
+        counts = Counter(list(templates))
         duplicates = [alias for alias, count in counts.most_common() if count > 1]
         if duplicates:
             raise ImproperlyConfigured(
