@@ -139,7 +139,8 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         else:
             super().alter_field(model, old_field, new_field, strict=strict)
 
-    def _remake_table(self, model, create_field=None, delete_field=None, alter_field=None):
+    def _remake_table(self, model, create_field=None, delete_field=None, alter_field=None,
+                      add_constraint=None, remove_constraint=None):
         """
         Shortcut to transform a model from old_model into new_model
 
@@ -237,6 +238,13 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
             ]
 
         constraints = list(model._meta.constraints)
+        if add_constraint:
+            constraints.append(add_constraint)
+        if remove_constraint:
+            constraints = [
+                constraint for constraint in constraints
+                if remove_constraint.name != constraint.name
+            ]
 
         # Provide isolated instances of the fields to the new model body so
         # that the existing model's internals aren't interfered with when
@@ -422,13 +430,13 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         if isinstance(constraint, UniqueConstraint) and constraint.condition:
             super().add_constraint(model, constraint)
         else:
-            self._remake_table(model)
+            self._remake_table(model, add_constraint=constraint)
 
     def remove_constraint(self, model, constraint):
         if isinstance(constraint, UniqueConstraint) and constraint.condition:
             super().remove_constraint(model, constraint)
         else:
-            self._remake_table(model)
+            self._remake_table(model, remove_constraint=constraint)
 
     def _collate_sql(self, collation):
         return ' COLLATE ' + collation
