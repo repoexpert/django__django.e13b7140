@@ -293,8 +293,9 @@ class BaseFormSet:
         form -- i.e., from formset.clean(). Return an empty ErrorList if there
         are none.
         """
-        if self._non_form_errors is None:
-            self.full_clean()
+        if self._non_form_errors is not None:
+            return self._non_form_errors
+        self.full_clean()
         return self._non_form_errors
 
     @property
@@ -329,11 +330,9 @@ class BaseFormSet:
 
     def full_clean(self):
         """
-        Clean all of self.data and populate self._errors and
-        self._non_form_errors.
+        Cleans all of self.data and populates self._errors.
         """
         self._errors = []
-        self._non_form_errors = self.error_class()
         empty_forms_count = 0
 
         if not self.is_bound:  # Stop further processing.
