@@ -426,7 +426,7 @@ class ExceptionReporter:
 
         # In case there's just one exception, take the traceback from self.tb
         exc_value = exceptions.pop()
-        tb = self.tb if not exceptions else exc_value.__traceback__
+        tb = self.tb if six.PY2 or not exceptions else exc_value.__traceback__
         while True:
             frames.extend(self.get_exception_traceback_frames(exc_value, tb))
             try:
