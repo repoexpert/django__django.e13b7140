@@ -258,21 +258,3 @@ class RequestContext(Context):
         if hasattr(new_context, '_processors_index'):
             del new_context._processors_index
         return new_context
-
-
-def make_context(context, request=None, **kwargs):
-    """
-    Create a suitable Context from a plain dict and optionally an HttpRequest.
-    """
-    if context is not None and not isinstance(context, dict):
-        raise TypeError('context must be a dict rather than %s.' % context.__class__.__name__)
-    if request is None:
-        context = Context(context, **kwargs)
-    else:
-        # The following pattern is required to ensure values from
-        # context override those from template context processors.
-        original_context = context
-        context = RequestContext(request, **kwargs)
-        if original_context:
-            context.push(original_context)
-    return context

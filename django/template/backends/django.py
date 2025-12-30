@@ -4,7 +4,7 @@ from pkgutil import walk_packages
 from django.apps import apps
 from django.conf import settings
 from django.template import TemplateDoesNotExist
-from django.template.context import make_context
+from django.template.context import Context, RequestContext
 from django.template.engine import Engine
 from django.template.library import InvalidTemplateLibrary
 
@@ -56,7 +56,15 @@ class Template:
         return self.template.origin
 
     def render(self, context=None, request=None):
-        context = make_context(context, request, autoescape=self.backend.engine.autoescape)
+        if request is None:
+            context = Context(context)
+        else:
+            # The following pattern is required to ensure values from
+            # context override those from template context processors.
+            original_context = context
+            context = RequestContext(request)
+            if original_context:
+                context.push(original_context)
         try:
             return self.template.render(context)
         except TemplateDoesNotExist as exc:
