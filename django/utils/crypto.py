@@ -3,12 +3,23 @@ Django's standard crypto functions and utilities.
 """
 import hashlib
 import hmac
-import secrets
+import random
+import time
 import warnings
 
 from django.conf import settings
 from django.utils.deprecation import RemovedInDjango40Warning
 from django.utils.encoding import force_bytes
+
+# Use the system PRNG if possible
+try:
+    random = random.SystemRandom()
+    using_sysrandom = True
+except NotImplementedError:
+    import warnings
+    warnings.warn('A secure pseudo-random number generator is not available '
+                  'on your system. Falling back to Mersenne Twister.')
+    using_sysrandom = False
 
 
 class InvalidAlgorithm(ValueError):
@@ -16,7 +27,7 @@ class InvalidAlgorithm(ValueError):
     pass
 
 
-def salted_hmac(key_salt, value, secret=None, *, algorithm='sha1'):
+def salted_hmac(key_salt, value, secret=None):
     """
     Return the HMAC of 'value', using a key generated from key_salt and a
     secret (which defaults to settings.SECRET_KEY). Default algorithm is SHA1,
@@ -71,12 +82,24 @@ def get_random_string(length=NOT_PROVIDED, allowed_chars=(
             RemovedInDjango40Warning,
         )
         length = 12
-    return ''.join(secrets.choice(allowed_chars) for i in range(length))
+    if not using_sysrandom:
+        # This is ugly, and a hack, but it makes things better than
+        # the alternative of predictability. This re-seeds the PRNG
+        # using a value that is hard for an attacker to predict, every
+        # time a random string is required. This may change the
+        # properties of the chosen random sequence slightly, but this
+        # is better than absolute predictability.
+        random.seed(
+            hashlib.sha256(
+                ('%s%s%s' % (random.getstate(), time.time(), settings.SECRET_KEY)).encode()
+            ).digest()
+        )
+    return ''.join(random.choice(allowed_chars) for i in range(length))
 
 
 def constant_time_compare(val1, val2):
     """Return True if the two strings are equal, False otherwise."""
-    return secrets.compare_digest(force_bytes(val1), force_bytes(val2))
+    return hmac.compare_digest(force_bytes(val1), force_bytes(val2))
 
 
 def pbkdf2(password, salt, iterations, dklen=0, digest=None):
