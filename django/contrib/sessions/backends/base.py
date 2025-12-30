@@ -339,7 +339,7 @@ class SessionBase:
         """
         Create a new session key, while retaining the current session data.
         """
-        data = self._session
+        data = self._session_cache
         key = self.session_key
         self.create()
         self._session_cache = data
