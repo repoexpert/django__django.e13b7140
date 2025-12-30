@@ -14,6 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.management.color import color_style, no_style
 from django.db import DEFAULT_DB_ALIAS, connections
 from django.utils.deprecation import RemovedInDjango41Warning
+from django.utils.encoding import force_str
 
 ALL_CHECKS = '__all__'
 
@@ -117,24 +118,15 @@ class DjangoHelpFormatter(HelpFormatter):
         super().add_arguments(self._reordered_actions(actions))
 
 
-class OutputWrapper(TextIOBase):
+class OutputWrapper(object):
     """
     Wrapper around stdout/stderr
     """
-    @property
-    def style_func(self):
-        return self._style_func
-
-    @style_func.setter
-    def style_func(self, style_func):
-        if style_func and self.isatty():
-            self._style_func = style_func
-        else:
-            self._style_func = lambda x: x
-
-    def __init__(self, out, ending='\n'):
+    def __init__(self, out, style_func=None, ending='\n'):
         self._out = out
         self.style_func = None
+        if hasattr(out, 'isatty') and out.isatty():
+            self.style_func = style_func
         self.ending = ending
 
     def __getattr__(self, name):
@@ -147,15 +139,16 @@ class OutputWrapper(TextIOBase):
     def isatty(self):
         return hasattr(self._out, 'isatty') and self._out.isatty()
 
-    def write(self, msg='', style_func=None, ending=None):
+    def write(self, msg, style_func=None, ending=None):
         ending = self.ending if ending is None else ending
         if ending and not msg.endswith(ending):
             msg += ending
-        style_func = style_func or self.style_func
-        self._out.write(style_func(msg))
+        style_func = [f for f in (style_func, self.style_func, lambda x:x)
+                      if f is not None][0]
+        self._out.write(force_str(style_func(msg)))
 
 
-class BaseCommand:
+class BaseCommand(object):
     """
     The base class from which all management commands ultimately
     derive.
@@ -240,29 +233,8 @@ class BaseCommand:
     # Command-specific options not defined by the argument parser.
     stealth_options = ()
 
-    def __init__(self, stdout=None, stderr=None, no_color=False, force_color=False):
-        self.stdout = OutputWrapper(stdout or sys.stdout)
-        self.stderr = OutputWrapper(stderr or sys.stderr)
-        if no_color and force_color:
-            raise CommandError("'no_color' and 'force_color' can't be used together.")
-        if no_color:
-            self.style = no_style()
-        else:
-            self.style = color_style(force_color)
-            self.stderr.style_func = self.style.ERROR
-        if self.requires_system_checks in [False, True]:
-            warnings.warn(
-                "Using a boolean value for requires_system_checks is "
-                "deprecated. Use '__all__' instead of True, and [] (an empty "
-                "list) instead of False.",
-                RemovedInDjango41Warning,
-            )
-            self.requires_system_checks = ALL_CHECKS if self.requires_system_checks else []
-        if (
-            not isinstance(self.requires_system_checks, (list, tuple)) and
-            self.requires_system_checks != ALL_CHECKS
-        ):
-            raise TypeError('requires_system_checks must be a list or tuple.')
+    def __init__(self):
+        self.style = color_style()
 
     def get_version(self):
         """
@@ -353,15 +325,13 @@ class BaseCommand:
         try:
             self.execute(*args, **cmd_options)
         except CommandError as e:
-            if options.traceback:
+            if options.traceback or not isinstance(e, CommandError):
                 raise
 
-            # SystemCheckError takes care of its own formatting.
-            if isinstance(e, SystemCheckError):
-                self.stderr.write(str(e), lambda x: x)
-            else:
-                self.stderr.write('%s: %s' % (e.__class__.__name__, e))
-            sys.exit(e.returncode)
+            # self.stderr is not guaranteed to be set here
+            stderr = getattr(self, 'stderr', OutputWrapper(sys.stderr, self.style.ERROR))
+            stderr.write('%s: %s' % (e.__class__.__name__, e))
+            sys.exit(1)
         finally:
             try:
                 connections.close_all()
@@ -376,17 +346,12 @@ class BaseCommand:
         controlled by the ``requires_system_checks`` attribute, except if
         force-skipped).
         """
-        if options['force_color'] and options['no_color']:
-            raise CommandError("The --no-color and --force-color options can't be used together.")
-        if options['force_color']:
-            self.style = color_style(force_color=True)
-        elif options['no_color']:
+        self.stdout = OutputWrapper(options.get('stdout', sys.stdout))
+        if options.get('no_color'):
             self.style = no_style()
-            self.stderr.style_func = None
-        if options.get('stdout'):
-            self.stdout = OutputWrapper(options['stdout'])
-        if options.get('stderr'):
-            self.stderr = OutputWrapper(options['stderr'])
+            self.stderr = OutputWrapper(options.get('stderr', sys.stderr))
+        else:
+            self.stderr = OutputWrapper(options.get('stderr', sys.stderr), self.style.ERROR)
 
         if self.requires_system_checks and not options['skip_checks']:
             if self.requires_system_checks == ALL_CHECKS:
