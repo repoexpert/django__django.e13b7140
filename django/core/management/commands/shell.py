@@ -3,7 +3,7 @@ import select
 import sys
 import traceback
 
-from django.core.management import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.utils.datastructures import OrderedSet
 
 
@@ -100,4 +100,4 @@ class Command(BaseCommand):
                 return getattr(self, shell)(options)
             except ImportError:
                 pass
-        raise CommandError("Couldn't import {} interface.".format(shell))
+        raise ImportError("Couldn't load any of the specified interfaces.")
