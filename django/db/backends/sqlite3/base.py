@@ -82,7 +82,6 @@ Database.register_adapter(decimal.Decimal, str)
 
 class DatabaseWrapper(BaseDatabaseWrapper):
     vendor = 'sqlite'
-    display_name = 'SQLite'
     # SQLite doesn't actually support most of these types, but it "does the right
     # thing" given more verbose field definitions, so leave them as is so that
     # schema inspection is more useful.
