@@ -109,27 +109,31 @@ class MigrationLoader:
                 name for _, name, is_pkg in pkgutil.iter_modules(module.__path__)
                 if not is_pkg and name[0] not in '_~'
             }
-            # Load migrations
+            # Load them
+            south_style_migrations = False
             for migration_name in migration_names:
-                migration_path = '%s.%s' % (module_name, migration_name)
                 try:
-                    migration_module = import_module(migration_path)
+                    migration_module = import_module("%s.%s" % (module_name, migration_name))
                 except ImportError as e:
-                    if 'bad magic number' in str(e):
-                        raise ImportError(
-                            "Couldn't import %r as it appears to be a stale "
-                            ".pyc file." % migration_path
-                        ) from e
-                    else:
-                        raise
+                    # Ignore South import errors, as we're triggering them
+                    if "south" in str(e).lower():
+                        south_style_migrations = True
+                        break
+                    raise
                 if not hasattr(migration_module, "Migration"):
                     raise BadMigrationError(
                         "Migration %s in app %s has no Migration class" % (migration_name, app_config.label)
                     )
+                # Ignore South-style migrations
+                if hasattr(migration_module.Migration, "forwards"):
+                    south_style_migrations = True
+                    break
                 self.disk_migrations[app_config.label, migration_name] = migration_module.Migration(
                     migration_name,
                     app_config.label,
                 )
+            if south_style_migrations:
+                self.unmigrated_apps.add(app_config.label)
 
     def get_migration(self, app_label, name_prefix):
         """Return the named migration or raise NodeNotFoundError."""
