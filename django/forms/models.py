@@ -942,11 +942,7 @@ class BaseInlineFormSet(BaseModelFormSet):
                 form.data._mutable = mutable
 
         # Set the fk value here so that the form can do its validation.
-        fk_value = self.instance.pk
-        if self.fk.remote_field.field_name != self.fk.remote_field.model._meta.pk.name:
-            fk_value = getattr(self.instance, self.fk.remote_field.field_name)
-            fk_value = getattr(fk_value, 'pk', fk_value)
-        setattr(form.instance, self.fk.get_attname(), fk_value)
+        setattr(form.instance, self.fk.get_attname(), self.instance.pk)
         return form
 
     @classmethod
