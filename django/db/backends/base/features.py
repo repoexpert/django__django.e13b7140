@@ -119,9 +119,6 @@ class BaseDatabaseFeatures:
     # Does the backend reset sequences between tests?
     supports_sequence_reset = True
 
-    # Can the backend introspect the default value of a column?
-    can_introspect_default = True
-
     # Confirm support for introspected foreign keys
     # Every database can do this reliably, except MySQL,
     # which can't do it for MyISAM tables
