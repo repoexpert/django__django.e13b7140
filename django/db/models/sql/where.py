@@ -26,7 +26,6 @@ class WhereNode(tree.Node):
     contains_aggregate attribute.
     """
     default = AND
-    resolved = False
     conditional = True
 
     def split_having(self, negated=False):
@@ -110,7 +109,7 @@ class WhereNode(tree.Node):
                 # around the inner SQL in the negated case, even if the
                 # inner SQL contains just a single expression.
                 sql_string = 'NOT (%s)' % sql_string
-            elif len(result) > 1 or self.resolved:
+            elif len(result) > 1:
                 sql_string = '(%s)' % sql_string
         return sql_string, result_params
 
@@ -185,28 +184,6 @@ class WhereNode(tree.Node):
     @property
     def is_summary(self):
         return any(child.is_summary for child in self.children)
-
-    @staticmethod
-    def _resolve_leaf(expr, query, *args, **kwargs):
-        if hasattr(expr, 'resolve_expression'):
-            expr = expr.resolve_expression(query, *args, **kwargs)
-        return expr
-
-    @classmethod
-    def _resolve_node(cls, node, query, *args, **kwargs):
-        if hasattr(node, 'children'):
-            for child in node.children:
-                cls._resolve_node(child, query, *args, **kwargs)
-        if hasattr(node, 'lhs'):
-            node.lhs = cls._resolve_leaf(node.lhs, query, *args, **kwargs)
-        if hasattr(node, 'rhs'):
-            node.rhs = cls._resolve_leaf(node.rhs, query, *args, **kwargs)
-
-    def resolve_expression(self, *args, **kwargs):
-        clone = self.clone()
-        clone._resolve_node(clone, *args, **kwargs)
-        clone.resolved = True
-        return clone
 
 
 class NothingNode:
