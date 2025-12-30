@@ -70,8 +70,9 @@ class SessionStore(SessionBase):
         Instead of generating a random string, generate a secure url-safe
         base64-encoded string of data as our session key.
         """
+        session_cache = getattr(self, '_session_cache', {})
         return signing.dumps(
-            self._session, compress=True,
+            session_cache, compress=True,
             salt='django.contrib.sessions.backends.signed_cookies',
             serializer=self.serializer,
         )
