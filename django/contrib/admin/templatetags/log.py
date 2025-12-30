@@ -17,8 +17,8 @@ class AdminLogNode(template.Node):
         else:
             user_id = self.user
             if not user_id.isdigit():
-                user_id = context[self.user].pk
-            entries = LogEntry.objects.filter(user__pk=user_id)
+                user_id = context[self.user].id
+            entries = LogEntry.objects.filter(user__id__exact=user_id)
         context[self.varname] = entries.select_related('content_type', 'user')[:int(self.limit)]
         return ''
 
