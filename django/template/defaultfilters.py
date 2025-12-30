@@ -589,7 +589,7 @@ def slice_filter(value, arg):
     """
     try:
         bits = []
-        for x in str(arg).split(':'):
+        for x in arg.split(':'):
             if not x:
                 bits.append(None)
             else:
