@@ -216,8 +216,6 @@ def localize_input(value, default=None):
     """
     if isinstance(value, str):  # Handle strings first for performance reasons.
         return value
-    elif isinstance(value, bool):  # Don't treat booleans as numbers.
-        return str(value)
     elif isinstance(value, (decimal.Decimal, float, int)):
         return number_format(value)
     elif isinstance(value, datetime.datetime):
