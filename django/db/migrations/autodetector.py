@@ -964,10 +964,8 @@ class MigrationAutodetector:
             old_field_dec = self.deep_deconstruct(old_field)
             new_field_dec = self.deep_deconstruct(new_field)
             if old_field_dec != new_field_dec:
-                both_m2m = old_field.many_to_many and new_field.many_to_many
-                neither_m2m = not old_field.many_to_many and not new_field.many_to_many
-                if both_m2m or neither_m2m:
-                    # Either both fields are m2m or neither is
+                if (not isinstance(old_field, models.ManyToManyField) and
+                        not isinstance(new_field, models.ManyToManyField)):
                     preserve_default = True
                     if (old_field.null and not new_field.null and not new_field.has_default() and
                             not new_field.many_to_many):
@@ -989,7 +987,6 @@ class MigrationAutodetector:
                         dependencies=dependencies,
                     )
                 else:
-                    # We cannot alter between m2m and concrete fields
                     self._generate_removed_field(app_label, model_name, field_name)
                     self._generate_added_field(app_label, model_name, field_name)
 
