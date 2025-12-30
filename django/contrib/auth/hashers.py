@@ -1,5 +1,6 @@
+from __future__ import unicode_literals
+
 import base64
-import binascii
 import functools
 import hashlib
 import importlib
@@ -12,6 +13,7 @@ from django.dispatch import receiver
 from django.utils.crypto import (
     constant_time_compare, get_random_string, pbkdf2,
 )
+from django.utils.encoding import force_bytes
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext_noop as _
 
@@ -409,7 +411,7 @@ class Argon2PasswordHasher(BasePasswordHasher):
         )
 
 
-class BCryptSHA256PasswordHasher(BasePasswordHasher):
+class BCryptPasswordHasher(BasePasswordHasher):
     """
     Secure password hashing using the bcrypt algorithm (recommended)
 
@@ -418,9 +420,8 @@ class BCryptSHA256PasswordHasher(BasePasswordHasher):
     this library depends on native C code and might cause portability
     issues.
     """
-    algorithm = "bcrypt_sha256"
-    digest = hashlib.sha256
-    library = ("bcrypt", "bcrypt")
+    algorithm = "bcrypt"
+    library = ("py-bcrypt", "bcrypt")
     rounds = 12
 
     def salt(self):
@@ -429,15 +430,10 @@ class BCryptSHA256PasswordHasher(BasePasswordHasher):
 
     def encode(self, password, salt):
         bcrypt = self._load_library()
-        password = password.encode()
-        # Hash the password prior to using bcrypt to prevent password
-        # truncation as described in #20138.
-        if self.digest is not None:
-            # Use binascii.hexlify() because a hex encoded bytestring is str.
-            password = binascii.hexlify(self.digest(password).digest())
-
-        data = bcrypt.hashpw(password, salt)
-        return "%s$%s" % (self.algorithm, data.decode('ascii'))
+        # Need to reevaluate the force_bytes call once bcrypt is supported on
+        # Python 3
+        data = bcrypt.hashpw(force_bytes(password), salt)
+        return "%s$%s" % (self.algorithm, data)
 
     def decode(self, encoded):
         algorithm, empty, algostr, work_factor, data = encoded.split('$', 4)
@@ -453,8 +449,8 @@ class BCryptSHA256PasswordHasher(BasePasswordHasher):
     def verify(self, password, encoded):
         algorithm, data = encoded.split('$', 1)
         assert algorithm == self.algorithm
-        encoded_2 = self.encode(password, data.encode('ascii'))
-        return constant_time_compare(encoded, encoded_2)
+        bcrypt = self._load_library()
+        return constant_time_compare(data, bcrypt.hashpw(force_bytes(password), data))
 
     def safe_summary(self, encoded):
         decoded = self.decode(encoded)
@@ -478,23 +474,6 @@ class BCryptSHA256PasswordHasher(BasePasswordHasher):
         while diff > 0:
             self.encode(password, salt.encode('ascii'))
             diff -= 1
-
-
-class BCryptPasswordHasher(BCryptSHA256PasswordHasher):
-    """
-    Secure password hashing using the bcrypt algorithm
-
-    This is considered by many to be the most secure algorithm but you
-    must first install the bcrypt library.  Please be warned that
-    this library depends on native C code and might cause portability
-    issues.
-
-    This hasher does not first hash the password which means it is subject to
-    bcrypt's 72 bytes password truncation. Most use cases should prefer the
-    BCryptSHA256PasswordHasher.
-    """
-    algorithm = "bcrypt"
-    digest = None
 
 
 class SHA1PasswordHasher(BasePasswordHasher):
