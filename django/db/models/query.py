@@ -506,9 +506,6 @@ class QuerySet:
                     for result, field in zip(results, opts.db_returning_fields):
                         if field != opts.pk:
                             setattr(obj_with_pk, field.attname, result)
-                for obj_with_pk in objs_with_pk:
-                    obj_with_pk._state.adding = False
-                    obj_with_pk._state.db = self.db
             if objs_without_pk:
                 fields = [f for f in fields if not isinstance(f, AutoField)]
                 returned_columns = self._batched_insert(
