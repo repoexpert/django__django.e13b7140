@@ -296,15 +296,12 @@ class FileSystemStorage(Storage):
     def delete(self, name):
         assert name, "The name argument is not allowed to be empty."
         name = self.path(name)
-        # If the file or directory exists, delete it from the filesystem.
+        # If the file exists, delete it from the filesystem.
         try:
-            if os.path.isdir(name):
-                os.rmdir(name)
-            else:
-                os.remove(name)
+            os.remove(name)
         except FileNotFoundError:
-            # FileNotFoundError is raised if the file or directory was removed
-            # concurrently.
+            # If os.remove() fails with FileNotFoundError, the file may have
+            # been removed concurrently.
             pass
 
     def exists(self, name):
