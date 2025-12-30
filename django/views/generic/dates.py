@@ -485,14 +485,10 @@ class BaseWeekArchiveView(YearMixin, WeekMixin, BaseDateListView):
 
         date_field = self.get_date_field()
         week_format = self.get_week_format()
-        week_choices = {'%W': '1', '%U': '0', '%V': '1'}
-        try:
-            week_start = week_choices[week_format]
-        except KeyError:
-            raise ValueError('Unknown week format %r. Choices are: %s' % (
-                week_format,
-                ', '.join(sorted(week_choices)),
-            ))
+        week_start = {
+            '%W': '1',
+            '%U': '0',
+        }[week_format]
         year_format = self.get_year_format()
         if week_format == '%V' and year_format != '%G':
             raise ValueError(
