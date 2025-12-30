@@ -262,9 +262,6 @@ class Widget(metaclass=MediaDefiningClass):
         """
         return data.get(name)
 
-    def value_omitted_from_data(self, data, files, name):
-        return name not in data
-
     def id_for_label(self, id_):
         """
         Return the HTML ID attribute of this Widget for use by a <label>,
@@ -389,9 +386,6 @@ class FileInput(Input):
         "File widgets take data from FILES, not POST"
         return files.get(name)
 
-    def value_omitted_from_data(self, data, files, name):
-        return name not in files
-
     def use_required_attribute(self, initial):
         return super().use_required_attribute(initial) and not initial
 
@@ -512,9 +506,12 @@ def boolean_check(v):
 class CheckboxInput(Input):
     input_type = 'checkbox'
     template_name = 'django/forms/widgets/checkbox.html'
+    # Don't use model field defaults for fields that aren't in POST data,
+    # because checkboxes don't appear in POST data if not checked.
+    dont_use_model_field_default_for_empty_data = True
 
     def __init__(self, attrs=None, check_test=None):
-        super().__init__(attrs)
+        super(CheckboxInput, self).__init__(attrs)
         # check_test is a callable that takes a value and returns True
         # if the checkbox should be checked for that value.
         self.check_test = boolean_check if check_test is None else check_test
@@ -541,11 +538,6 @@ class CheckboxInput(Input):
         if isinstance(value, str):
             value = values.get(value.lower(), value)
         return bool(value)
-
-    def value_omitted_from_data(self, data, files, name):
-        # HTML checkboxes don't appear in POST data if not checked, so it's
-        # never known if the value is actually omitted.
-        return False
 
 
 class ChoiceWidget(Widget):
@@ -860,12 +852,6 @@ class MultiWidget(Widget):
             for widget_name, widget in zip(self.widgets_names, self.widgets)
         ]
 
-    def value_omitted_from_data(self, data, files, name):
-        return all(
-            widget.value_omitted_from_data(data, files, name + widget_name)
-            for widget_name, widget in zip(self.widgets_names, self.widgets)
-        )
-
     def decompress(self, value):
         """
         Return a list of decompressed values for the given compressed value.
@@ -1081,9 +1067,3 @@ class SelectDateWidget(Widget):
             date_value = datetime_safe.new_date(date_value)
             return date_value.strftime(input_format)
         return data.get(name)
-
-    def value_omitted_from_data(self, data, files, name):
-        return not any(
-            ('{}_{}'.format(name, interval) in data)
-            for interval in ('year', 'month', 'day')
-        )
