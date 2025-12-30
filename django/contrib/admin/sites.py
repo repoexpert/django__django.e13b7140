@@ -100,6 +100,13 @@ class AdminSite:
         If a model is abstract, raise ImproperlyConfigured.
         """
         admin_class = admin_class or ModelAdmin
+
+        # Don't import the humongous validation code unless required
+        if admin_class and settings.DEBUG:
+            from django.contrib.admin.validation import validate
+        else:
+            validate = lambda model, adminclass: None
+
         if isinstance(model_or_iterable, ModelBase):
             model_or_iterable = [model_or_iterable]
         for model in model_or_iterable:
@@ -129,6 +136,9 @@ class AdminSite:
                     # which causes issues later on.
                     options['__module__'] = __name__
                     admin_class = type("%sAdmin" % model.__name__, (admin_class,), options)
+
+                # Validate (which might be a no-op)
+                validate(admin_class, model)
 
                 # Instantiate the admin class to save in the registry
                 self._registry[model] = admin_class(model, self)

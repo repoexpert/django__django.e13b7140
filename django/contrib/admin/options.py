@@ -9,9 +9,6 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin import helpers, widgets
-from django.contrib.admin.checks import (
-    BaseModelAdminChecks, InlineModelAdminChecks, ModelAdminChecks,
-)
 from django.contrib.admin.exceptions import DisallowedModelAdminToField
 from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
 from django.contrib.admin.utils import (
@@ -116,10 +113,6 @@ class BaseModelAdmin(metaclass=forms.MediaDefiningClass):
     sortable_by = None
     view_on_site = True
     show_full_result_count = True
-    checks_class = BaseModelAdminChecks
-
-    def check(self, **kwargs):
-        return self.checks_class().check(self, **kwargs)
 
     def __init__(self):
         # Merge FORMFIELD_FOR_DBFIELD_DEFAULTS with the formfield_overrides
@@ -582,7 +575,6 @@ class ModelAdmin(BaseModelAdmin):
     actions_on_top = True
     actions_on_bottom = False
     actions_selection_counter = True
-    checks_class = ModelAdminChecks
 
     def __init__(self, model, admin_site):
         self.model = model
@@ -2015,7 +2007,6 @@ class InlineModelAdmin(BaseModelAdmin):
     verbose_name_plural = None
     can_delete = True
     show_change_link = False
-    checks_class = InlineModelAdminChecks
     classes = None
 
     def __init__(self, parent_model, admin_site):
