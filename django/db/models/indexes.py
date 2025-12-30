@@ -1,4 +1,4 @@
-from django.db.backends.utils import names_digest, split_identifier
+from django.db.backends.utils import names_digest
 from django.db.models.query_utils import Q
 from django.db.models.sql import Query
 
@@ -102,7 +102,7 @@ class Index:
         (8 chars) and unique hash + suffix (10 chars). Each part is made to
         fit its size by truncating the excess length.
         """
-        _, table_name = split_identifier(model._meta.db_table)
+        table_name = model._meta.db_table
         column_names = [model._meta.get_field(field_name).column for field_name, order in self.fields_orders]
         column_names_with_order = [
             (('-%s' if order else '%s') % column_name)
