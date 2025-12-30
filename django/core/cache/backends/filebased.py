@@ -1,4 +1,5 @@
 "File-based cache backend"
+import errno
 import glob
 import hashlib
 import os
@@ -34,8 +35,9 @@ class FileBasedCache(BaseCache):
             with open(fname, 'rb') as f:
                 if not self._is_expired(f):
                     return pickle.loads(zlib.decompress(f.read()))
-        except FileNotFoundError:
-            pass
+        except IOError as e:
+            if e.errno == errno.ENOENT:
+                pass  # Cache file doesn't exist.
         return default
 
     def _write_content(self, file, timeout, value):
