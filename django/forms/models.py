@@ -591,47 +591,28 @@ class BaseModelFormSet(BaseFormSet):
             self._object_dict = {o.pk: o for o in self.get_queryset()}
         return self._object_dict.get(pk)
 
-    def _get_to_python(self, field):
-        """
-        If the field is a related field, fetch the concrete field's (that
-        is, the ultimate pointed-to field's) to_python.
-        """
-        while field.remote_field is not None:
-            field = field.remote_field.get_related_field()
-        return field.to_python
-
     def _construct_form(self, i, **kwargs):
-        pk_required = i < self.initial_form_count()
-        if pk_required:
-            if self.is_bound:
-                pk_key = '%s-%s' % (self.add_prefix(i), self.model._meta.pk.name)
-                try:
-                    pk = self.data[pk_key]
-                except KeyError:
-                    # The primary key is missing. The user may have tampered
-                    # with POST data.
-                    pass
-                else:
-                    to_python = self._get_to_python(self.model._meta.pk)
-                    try:
-                        pk = to_python(pk)
-                    except ValidationError:
-                        # The primary key exists but is an invalid value. The
-                        # user may have tampered with POST data.
-                        pass
-                    else:
-                        kwargs['instance'] = self._existing_object(pk)
-            else:
-                kwargs['instance'] = self.get_queryset()[i]
-        elif self.initial_extra:
+        if self.is_bound and i < self.initial_form_count():
+            # Import goes here instead of module-level because importing
+            # django.db has side effects.
+            from django.db import connections
+            pk_key = "%s-%s" % (self.add_prefix(i), self.model._meta.pk.name)
+            pk = self.data[pk_key]
+            pk_field = self.model._meta.pk
+            pk = pk_field.get_db_prep_lookup('exact', pk,
+                connection=connections[self.get_queryset().db])
+            if isinstance(pk, list):
+                pk = pk[0]
+            kwargs['instance'] = self._existing_object(pk)
+        if i < self.initial_form_count() and not kwargs.get('instance'):
+            kwargs['instance'] = self.get_queryset()[i]
+        if i >= self.initial_form_count() and self.initial_extra:
             # Set initial values for extra forms
             try:
                 kwargs['initial'] = self.initial_extra[i - self.initial_form_count()]
             except IndexError:
                 pass
         form = super()._construct_form(i, **kwargs)
-        if pk_required:
-            form.fields[self.model._meta.pk.name].required = True
         return form
 
     def get_queryset(self):
@@ -790,17 +771,21 @@ class BaseModelFormSet(BaseFormSet):
         saved_instances = []
         forms_to_delete = self.deleted_forms
         for form in self.initial_forms:
-            obj = form.instance
-            # If the pk is None, it means either:
-            # 1. The object is an unexpected empty model, created by invalid
-            #    POST data such as an object outside the formset's queryset.
-            # 2. The object was already deleted from the database.
-            if obj.pk is None:
-                continue
+            pk_name = self._pk_field.name
+            raw_pk_value = form._raw_value(pk_name)
+
+            # clean() for different types of PK fields can sometimes return
+            # the model instance, and sometimes the PK. Handle either.
+            pk_value = form.fields[pk_name].clean(raw_pk_value)
+            pk_value = getattr(pk_value, 'pk', pk_value)
+
+            obj = self._existing_object(pk_value)
             if form in forms_to_delete:
                 self.deleted_objects.append(obj)
-                self.delete_existing(obj, commit=commit)
-            elif form.has_changed():
+                if commit:
+                    obj.delete()
+                continue
+            if form.has_changed():
                 self.changed_objects.append((obj, form.changed_data))
                 saved_instances.append(self.save_existing(form, obj, commit=commit))
                 if not commit:
