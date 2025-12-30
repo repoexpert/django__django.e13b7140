@@ -76,7 +76,6 @@ class PasswordResetTokenGenerator:
         hash_string = salted_hmac(
             self.key_salt,
             self._make_hash_value(user, timestamp),
-            secret=self.secret,
             # RemovedInDjango40Warning: when the deprecation ends, remove the
             # legacy argument and replace with:
             #   algorithm=self.algorithm,
