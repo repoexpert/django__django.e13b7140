@@ -202,12 +202,11 @@ class DatabaseOperations(BaseDatabaseOperations):
         """
         return 63
 
-    def distinct_sql(self, fields, params):
+    def distinct_sql(self, fields):
         if fields:
-            params = [param for param_list in params for param in param_list]
-            return (['DISTINCT ON (%s)' % ', '.join(fields)], params)
+            return 'DISTINCT ON (%s)' % ', '.join(fields)
         else:
-            return ['DISTINCT'], []
+            return 'DISTINCT'
 
     def last_executed_query(self, cursor, sql, params):
         # https://www.psycopg.org/docs/cursor.html#cursor.query

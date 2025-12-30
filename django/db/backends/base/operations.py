@@ -166,7 +166,7 @@ class BaseDatabaseOperations:
         """
         return ''
 
-    def distinct_sql(self, fields, params):
+    def distinct_sql(self, fields):
         """
         Return an SQL DISTINCT clause which removes duplicate rows from the
         result set. If any fields are given, only check the given fields for
@@ -175,14 +175,14 @@ class BaseDatabaseOperations:
         if fields:
             raise NotSupportedError('DISTINCT ON fields is not supported by this database backend')
         else:
-            return ['DISTINCT'], []
+            return 'DISTINCT'
 
-    def fetch_returned_insert_columns(self, cursor, returning_params):
+    def fetch_returned_insert_id(self, cursor):
         """
         Given a cursor object that has just performed an INSERT...RETURNING
         statement into a table, return the newly created data.
         """
-        return cursor.fetchone()
+        return cursor.fetchone()[0]
 
     def field_cast_sql(self, db_type, internal_type):
         """
