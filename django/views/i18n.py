@@ -32,13 +32,10 @@ def set_language(request):
     any state.
     """
     next_url = request.POST.get('next', request.GET.get('next'))
-    if (
-        (next_url or request.accepts('text/html')) and
-        not url_has_allowed_host_and_scheme(
-            url=next_url,
-            allowed_hosts={request.get_host()},
-            require_https=request.is_secure(),
-        )
+    if not url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
     ):
         next_url = request.META.get('HTTP_REFERER')
         # HTTP_REFERER may be encoded.
@@ -49,14 +46,13 @@ def set_language(request):
             require_https=request.is_secure(),
         ):
             next_url = '/'
-    response = HttpResponseRedirect(next_url) if next_url else HttpResponse(status=204)
+    response = HttpResponseRedirect(next_url)
     if request.method == 'POST':
         lang_code = request.POST.get(LANGUAGE_QUERY_PARAMETER)
         if lang_code and check_for_language(lang_code):
-            if next_url:
-                next_trans = translate_url(next_url, lang_code)
-                if next_trans != next_url:
-                    response = HttpResponseRedirect(next_trans)
+            next_trans = translate_url(next_url, lang_code)
+            if next_trans != next_url:
+                response = HttpResponseRedirect(next_trans)
             if hasattr(request, 'session'):
                 # Storing the language in the session is deprecated.
                 # (RemovedInDjango40Warning)
