@@ -30,9 +30,7 @@ class CommandError(Exception):
     error) is the preferred way to indicate that something has gone
     wrong in the execution of a command.
     """
-    def __init__(self, *args, returncode=1, **kwargs):
-        self.returncode = returncode
-        super().__init__(*args, **kwargs)
+    pass
 
 
 class SystemCheckError(CommandError):
@@ -352,8 +350,8 @@ class BaseCommand:
         handle_default_options(options)
         try:
             self.execute(*args, **cmd_options)
-        except CommandError as e:
-            if options.traceback:
+        except Exception as e:
+            if options.traceback or not isinstance(e, CommandError):
                 raise
 
             # SystemCheckError takes care of its own formatting.
@@ -361,7 +359,7 @@ class BaseCommand:
                 self.stderr.write(str(e), lambda x: x)
             else:
                 self.stderr.write('%s: %s' % (e.__class__.__name__, e))
-            sys.exit(e.returncode)
+            sys.exit(1)
         finally:
             try:
                 connections.close_all()

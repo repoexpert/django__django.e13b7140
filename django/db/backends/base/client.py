@@ -12,15 +12,5 @@ class BaseDatabaseClient:
         # connection is an instance of BaseDatabaseWrapper.
         self.connection = connection
 
-    @classmethod
-    def settings_to_cmd_args_env(cls, settings_dict, parameters):
-        raise NotImplementedError(
-            'subclasses of BaseDatabaseClient must provide a '
-            'settings_to_cmd_args_env() method or override a runshell().'
-        )
-
-    def runshell(self, parameters):
-        args, env = self.settings_to_cmd_args_env(self.connection.settings_dict, parameters)
-        if env:
-            env = {**os.environ, **env}
-        subprocess.run(args, env=env, check=True)
+    def runshell(self):
+        raise NotImplementedError('subclasses of BaseDatabaseClient must provide a runshell() method')
