@@ -4,7 +4,6 @@ be executed through ``django-admin`` or ``manage.py``).
 """
 import os
 import sys
-import warnings
 from argparse import ArgumentParser, HelpFormatter
 from io import TextIOBase
 
@@ -513,16 +512,16 @@ class BaseCommand:
 
 class AppCommand(BaseCommand):
     """
-    A management command which takes one or more installed application labels
-    as arguments, and does something with each of them.
+    A management command which takes one or more installed application
+    names as arguments, and does something with each of them.
 
     Rather than implementing ``handle()``, subclasses must implement
-    ``handle_app_config()``, which will be called once for each application.
+    ``handle_app()``, which will be called once for each application.
     """
-    missing_args_message = "Enter at least one application label."
+    missing_args_message = "Enter at least one appname."
 
     def add_arguments(self, parser):
-        parser.add_argument('args', metavar='app_label', nargs='+', help='One or more application label.')
+        parser.add_argument('args', metavar='appname', nargs='+', help='One or more application name.')
 
     def handle(self, *app_labels, **options):
         from django.apps import apps
@@ -532,19 +531,22 @@ class AppCommand(BaseCommand):
             raise CommandError("%s. Are you sure your INSTALLED_APPS setting is correct?" % e)
         output = []
         for app_config in app_configs:
-            app_output = self.handle_app_config(app_config, **options)
+            if app_config.models_module is None:
+                raise CommandError(
+                    "AppCommand cannot handle app %r because it doesn't have "
+                    "a models module." % app_config.label)
+            app_output = self.handle_app(app_config.models_module, **options)
             if app_output:
                 output.append(app_output)
         return '\n'.join(output)
 
-    def handle_app_config(self, app_config, **options):
+    def handle_app(self, app, **options):
         """
-        Perform the command's actions for app_config, an AppConfig instance
-        corresponding to an application label given on the command line.
+        Perform the command's actions for ``app``, which will be the
+        Python module corresponding to an application name given on
+        the command line.
         """
-        raise NotImplementedError(
-            "Subclasses of AppCommand must provide"
-            "a handle_app_config() method.")
+        raise NotImplementedError('subclasses of AppCommand must provide a handle_app() method')
 
 
 class LabelCommand(BaseCommand):
