@@ -1,7 +1,6 @@
 """Default variable filters."""
 import random as random_module
 import re
-import types
 from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from functools import wraps
 from operator import itemgetter
@@ -638,7 +637,7 @@ def unordered_list(value, autoescape=True):
                 except StopIteration:
                     yield item, None
                     break
-                if isinstance(next_item, (list, tuple, types.GeneratorType)):
+                if not isinstance(next_item, str):
                     try:
                         iter(next_item)
                     except TypeError:
