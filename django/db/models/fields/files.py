@@ -389,7 +389,7 @@ class ImageField(FileField):
             return [
                 checks.Error(
                     'Cannot use ImageField because Pillow is not installed.',
-                    hint=('Get Pillow at https://pypi.org/project/Pillow/ '
+                    hint=('Get Pillow at https://pypi.python.org/pypi/Pillow '
                           'or run command "python -m pip install Pillow".'),
                     obj=self,
                     id='fields.E210',
