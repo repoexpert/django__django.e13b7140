@@ -868,7 +868,8 @@ class MigrationAutodetector:
         # which don't allow empty strings as default.
         time_fields = (models.DateField, models.DateTimeField, models.TimeField)
         preserve_default = (
-            field.null or field.has_default() or field.many_to_many or
+            field.null or field.has_default() or
+            isinstance(field, models.ManyToManyField) or
             (field.blank and field.empty_strings_allowed) or
             (isinstance(field, time_fields) and field.auto_now)
         )
@@ -964,13 +965,19 @@ class MigrationAutodetector:
             old_field_dec = self.deep_deconstruct(old_field)
             new_field_dec = self.deep_deconstruct(new_field)
             if old_field_dec != new_field_dec:
-                both_m2m = old_field.many_to_many and new_field.many_to_many
-                neither_m2m = not old_field.many_to_many and not new_field.many_to_many
+                both_m2m = (
+                    isinstance(old_field, models.ManyToManyField) and
+                    isinstance(new_field, models.ManyToManyField)
+                )
+                neither_m2m = (
+                    not isinstance(old_field, models.ManyToManyField) and
+                    not isinstance(new_field, models.ManyToManyField)
+                )
                 if both_m2m or neither_m2m:
                     # Either both fields are m2m or neither is
                     preserve_default = True
                     if (old_field.null and not new_field.null and not new_field.has_default() and
-                            not new_field.many_to_many):
+                            not isinstance(new_field, models.ManyToManyField)):
                         field = new_field.clone()
                         new_default = self.questioner.ask_not_null_alteration(field_name, model_name)
                         if new_default is not models.NOT_PROVIDED:

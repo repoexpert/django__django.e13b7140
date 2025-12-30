@@ -239,8 +239,8 @@ class BaseModelAdminChecks:
         except FieldDoesNotExist:
             return refer_to_missing_field(field=field_name, option=label, obj=obj, id='admin.E002')
         else:
-            if not field.many_to_many and not isinstance(field, models.ForeignKey):
-                return must_be('a foreign key or a many-to-many field', option=label, obj=obj, id='admin.E003')
+            if not isinstance(field, (models.ForeignKey, models.ManyToManyField)):
+                return must_be('a ForeignKey or ManyToManyField', option=label, obj=obj, id='admin.E003')
             else:
                 return []
 
@@ -422,8 +422,8 @@ class BaseModelAdminChecks:
         except FieldDoesNotExist:
             return refer_to_missing_field(field=field_name, option=label, obj=obj, id='admin.E019')
         else:
-            if not field.many_to_many:
-                return must_be('a many-to-many field', option=label, obj=obj, id='admin.E020')
+            if not isinstance(field, models.ManyToManyField):
+                return must_be('a ManyToManyField', option=label, obj=obj, id='admin.E020')
             else:
                 return []
 
