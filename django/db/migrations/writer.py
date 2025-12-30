@@ -1,4 +1,3 @@
-
 import os
 import re
 from importlib import import_module
@@ -200,7 +199,7 @@ class MigrationWriter:
 
     @property
     def basedir(self):
-        migrations_package_name, _ = MigrationLoader.migrations_module(self.migration.app_label)
+        migrations_package_name = MigrationLoader.migrations_module(self.migration.app_label)
 
         if migrations_package_name is None:
             raise ValueError(
