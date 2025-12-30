@@ -589,7 +589,7 @@ def create_generic_related_manager(superclass, rel):
                 queryset.filter(query),
                 lambda relobj: (
                     object_id_converter(getattr(relobj, self.object_id_field_name)),
-                    getattr(relobj, content_type_id_field_name),
+                    relobj.content_type_id
                 ),
                 lambda obj: (obj.pk, self.get_content_type(obj).pk),
                 False,
