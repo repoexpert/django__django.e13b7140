@@ -1,6 +1,6 @@
-from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, connections
+from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import AmbiguityError, MigrationLoader
 
 
@@ -38,11 +38,6 @@ class Command(BaseCommand):
 
         # Resolve command-line arguments into a migration
         app_label, migration_name = options['app_label'], options['migration_name']
-        # Validate app_label
-        try:
-            apps.get_app_config(app_label)
-        except LookupError as err:
-            raise CommandError(str(err))
         if app_label not in loader.migrated_apps:
             raise CommandError("App '%s' does not have migrations" % app_label)
         try:
