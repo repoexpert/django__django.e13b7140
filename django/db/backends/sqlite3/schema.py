@@ -186,7 +186,7 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         if create_field:
             body[create_field.name] = create_field
             # Choose a default and insert it into the copy map
-            if not create_field.many_to_many and create_field.concrete:
+            if not create_field.get_internal_type() == 'ManyToManyField':
                 mapping[create_field.column] = self.quote_value(
                     self.effective_default(create_field)
                 )
@@ -210,8 +210,8 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
             del body[delete_field.name]
             del mapping[delete_field.column]
             # Remove any implicit M2M tables
-            if delete_field.many_to_many and delete_field.remote_field.through._meta.auto_created:
-                return self.delete_model(delete_field.remote_field.through)
+            if delete_field.get_internal_type() == 'ManyToManyField' and delete_field.rel.through._meta.auto_created:
+                return self.delete_model(delete_field.rel.through)
         # Work inside a new app registry
         apps = Apps()
 
@@ -325,8 +325,8 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         involve adding a table instead (for M2M fields).
         """
         # Special-case implicit M2M tables
-        if field.many_to_many and field.remote_field.through._meta.auto_created:
-            return self.create_model(field.remote_field.through)
+        if field.get_internal_type() == 'ManyToManyField' and field.rel.through._meta.auto_created:
+            return self.create_model(field.rel.through)
         self._remake_table(model, create_field=field)
 
     def remove_field(self, model, field):
@@ -335,10 +335,10 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
         but for M2Ms may involve deleting a table.
         """
         # M2M fields are a special case
-        if field.many_to_many:
+        if field.get_internal_type() == 'ManyToManyField':
             # For implicit M2M tables, delete the auto-created table
-            if field.remote_field.through._meta.auto_created:
-                self.delete_model(field.remote_field.through)
+            if field.rel.through._meta.auto_created:
+                self.delete_model(field.rel.through)
             # For explicit "through" M2M fields, do nothing
         # For everything else, remake.
         else:
