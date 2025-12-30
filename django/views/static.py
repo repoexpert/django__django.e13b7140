@@ -5,6 +5,7 @@ during development, and SHOULD NOT be used in a production setting.
 import mimetypes
 import posixpath
 import re
+from urllib.parse import unquote
 from pathlib import Path
 
 from django.http import (
@@ -32,7 +33,7 @@ def serve(request, path, document_root=None, show_indexes=False):
     but if you'd like to override it, you can create a template called
     ``static/directory_index.html``.
     """
-    path = posixpath.normpath(path).lstrip('/')
+    path = posixpath.normpath(unquote(path)).lstrip('/')
     fullpath = Path(safe_join(document_root, path))
     if fullpath.is_dir():
         if show_indexes:
