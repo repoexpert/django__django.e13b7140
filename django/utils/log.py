@@ -4,7 +4,6 @@ from copy import copy
 
 from django.conf import settings
 from django.core import mail
-from django.core.mail import get_connection
 from django.core.management.color import color_style
 from django.utils.module_loading import import_string
 
@@ -82,10 +81,9 @@ class AdminEmailHandler(logging.Handler):
     request data will be provided in the email report.
     """
 
-    def __init__(self, include_html=False, email_backend=None, reporter_class=None):
+    def __init__(self, include_html=False, reporter_class=None):
         super().__init__()
         self.include_html = include_html
-        self.email_backend = email_backend
         self.reporter_class = import_string(reporter_class or settings.DEFAULT_EXCEPTION_REPORTER)
 
     def emit(self, record):
@@ -119,13 +117,7 @@ class AdminEmailHandler(logging.Handler):
         reporter = self.reporter_class(request, is_email=True, *exc_info)
         message = "%s\n\n%s" % (self.format(no_exc_record), reporter.get_traceback_text())
         html_message = reporter.get_traceback_html() if self.include_html else None
-        self.send_mail(subject, message, fail_silently=True, html_message=html_message)
-
-    def send_mail(self, subject, message, *args, **kwargs):
-        mail.mail_admins(subject, message, *args, connection=self.connection(), **kwargs)
-
-    def connection(self):
-        return get_connection(backend=self.email_backend, fail_silently=True)
+        mail.mail_admins(subject, message, fail_silently=True, html_message=html_message)
 
     def format_subject(self, subject):
         """
