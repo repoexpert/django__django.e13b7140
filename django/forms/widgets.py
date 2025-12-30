@@ -485,7 +485,7 @@ class DateTimeBaseInput(TextInput):
         super().__init__(attrs)
         self.format = format or None
 
-    def format_value(self, value):
+    def _format_value(self, value):
         return formats.localize_input(value, self.format or formats.get_format(self.format_key)[0])
 
 
