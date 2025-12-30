@@ -165,10 +165,6 @@ class HttpResponseBase:
 
     __bytes__ = serialize_headers
 
-    @property
-    def _content_type_for_repr(self):
-        return ', "%s"' % self.headers['Content-Type'] if 'Content-Type' in self.headers else ''
-
     def __setitem__(self, header, value):
         self.headers[header] = value
 
@@ -332,10 +328,10 @@ class HttpResponse(HttpResponseBase):
         self.content = content
 
     def __repr__(self):
-        return '<%(cls)s status_code=%(status_code)d%(content_type)s>' % {
+        return '<%(cls)s status_code=%(status_code)d, "%(content_type)s">' % {
             'cls': self.__class__.__name__,
             'status_code': self.status_code,
-            'content_type': self._content_type_for_repr,
+            'content_type': self['Content-Type'],
         }
 
     def serialize(self):
@@ -507,10 +503,10 @@ class HttpResponseRedirectBase(HttpResponse):
     url = property(lambda self: self['Location'])
 
     def __repr__(self):
-        return '<%(cls)s status_code=%(status_code)d%(content_type)s, url="%(url)s">' % {
+        return '<%(cls)s status_code=%(status_code)d, "%(content_type)s", url="%(url)s">' % {
             'cls': self.__class__.__name__,
             'status_code': self.status_code,
-            'content_type': self._content_type_for_repr,
+            'content_type': self['Content-Type'],
             'url': self.url,
         }
 
@@ -557,10 +553,10 @@ class HttpResponseNotAllowed(HttpResponse):
         self['Allow'] = ', '.join(permitted_methods)
 
     def __repr__(self):
-        return '<%(cls)s [%(methods)s] status_code=%(status_code)d%(content_type)s>' % {
+        return '<%(cls)s [%(methods)s] status_code=%(status_code)d, "%(content_type)s">' % {
             'cls': self.__class__.__name__,
             'status_code': self.status_code,
-            'content_type': self._content_type_for_repr,
+            'content_type': self['Content-Type'],
             'methods': self['Allow'],
         }
 
