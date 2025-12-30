@@ -64,7 +64,7 @@ class BaseFormSet:
     }
 
     def __init__(self, data=None, files=None, auto_id='id_%s', prefix=None,
-                 initial=None, error_class=ErrorList, form_kwargs=None,
+                 initial=None, error_class=ErrorList,
                  error_messages=None):
         self.is_bound = data is not None or files is not None
         self.prefix = prefix or self.get_default_prefix()
@@ -72,7 +72,6 @@ class BaseFormSet:
         self.data = data or {}
         self.files = files or {}
         self.initial = initial
-        self.form_kwargs = form_kwargs or {}
         self.error_class = error_class
         self._errors = None
         self._non_form_errors = None
@@ -153,18 +152,9 @@ class BaseFormSet:
         """Instantiate forms at first property access."""
         # DoS protection is included in total_form_count()
         return [
-            self._construct_form(i, **self.get_form_kwargs(i))
+            self._construct_form(i)
             for i in range(self.total_form_count())
         ]
-
-    def get_form_kwargs(self, index):
-        """
-        Return additional keyword arguments for each individual formset form.
-
-        index will be None if the form being constructed is a new empty
-        form.
-        """
-        return self.form_kwargs.copy()
 
     def _construct_form(self, i, **kwargs):
         """Instantiate and return the i-th form instance in a formset."""
@@ -211,7 +201,6 @@ class BaseFormSet:
             prefix=self.add_prefix('__prefix__'),
             empty_permitted=True,
             use_required_attribute=False,
-            **self.get_form_kwargs(None)
         )
         self.add_fields(form, None)
         return form
