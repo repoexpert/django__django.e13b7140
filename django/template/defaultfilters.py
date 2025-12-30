@@ -134,8 +134,10 @@ def floatformat(text, arg=-1):
         force_grouping = True
         arg = arg[:-1] or -1
     try:
-        input_val = repr(text)
+        input_val = force_text(text)
         d = Decimal(input_val)
+    except UnicodeEncodeError:
+        return ''
     except InvalidOperation:
         try:
             d = Decimal(str(float(text)))
@@ -159,8 +161,7 @@ def floatformat(text, arg=-1):
     exp = Decimal(1).scaleb(-abs(p))
     # Set the precision high enough to avoid an exception (#15789).
     tupl = d.as_tuple()
-    units = len(tupl[1])
-    units += -tupl[2] if m else tupl[2]
+    units = len(tupl[1]) - tupl[2]
     prec = abs(p) + units + 1
 
     # Avoid conversion to scientific notation by accessing `sign`, `digits`,
