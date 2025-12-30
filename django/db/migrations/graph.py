@@ -216,20 +216,31 @@ class MigrationGraph:
 
     def iterative_dfs(self, start, forwards=True):
         """Iterative depth-first search for finding dependencies."""
-        visited = []
-        visited_set = set()
-        stack = [(start, False)]
-        while stack:
-            node, processed = stack.pop()
-            if node in visited_set:
-                pass
-            elif processed:
-                visited_set.add(node)
-                visited.append(node.key)
-            else:
-                stack.append((node, True))
-                stack += [(n, False) for n in sorted(node.parents if forwards else node.children)]
-        return visited
+        cache = {}
+
+        def _dfs(start, get_children, path):
+            # If we already computed this, use that (dynamic programming)
+            if (start, get_children) in cache:
+                return cache[(start, get_children)]
+            # If we've traversed here before, that's a circular dep
+            if start in path:
+                raise CircularDependencyError(path[path.index(start):] + [start])
+            # Build our own results list, starting with us
+            results = []
+            results.append(start)
+            # We need to add to results all the migrations this one depends on
+            children = sorted(get_children(start))
+            path.append(start)
+            for n in children:
+                results = _dfs(n, get_children, path) + results
+            path.pop()
+            # Use OrderedSet to ensure only one instance of each result
+            results = list(OrderedSet(results))
+            # Populate DP cache
+            cache[(start, get_children)] = results
+            # Done!
+            return results
+        return _dfs(start, get_children, [])
 
     def root_nodes(self, app=None):
         """
