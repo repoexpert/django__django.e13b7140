@@ -312,7 +312,7 @@ class MigrationGraph:
         plan = self._generate_plan(nodes, at_end)
         project_state = ProjectState(real_apps=real_apps)
         for node in plan:
-            project_state = self.nodes[node].mutate_state(project_state, preserve=False)
+            project_state = self.nodes[node].mutate_state(project_state)
         return project_state
 
     def __contains__(self, node):

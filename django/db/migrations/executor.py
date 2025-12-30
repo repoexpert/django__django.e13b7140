@@ -130,23 +130,25 @@ class MigrationExecutor:
         apply them in the order they occur in the full_plan.
         """
         migrations_to_run = {m[0] for m in plan}
+        # Holds all states right before and right after a migration is applied
+        # if the migration is being run.
+        states = {}
+        # Phase 1 -- Store all required states
         for migration, _ in full_plan:
-            if not migrations_to_run:
-                # We remove every migration that we applied from these sets so
-                # that we can bail out once the last migration has been applied
-                # and don't always run until the very end of the migration
-                # process.
-                break
+            if 'apps' not in state.__dict__:
+                if self.progress_callback:
+                    self.progress_callback("render_start")
+                state.apps  # Render all -- performance critical
+                if self.progress_callback:
+                    self.progress_callback("render_success")
             if migration in migrations_to_run:
-                if 'apps' not in state.__dict__:
-                    if self.progress_callback:
-                        self.progress_callback("render_start")
-                    state.apps  # Render all -- performance critical
-                    if self.progress_callback:
-                        self.progress_callback("render_success")
-                state = self.apply_migration(state, migration, fake=fake, fake_initial=fake_initial)
-                migrations_to_run.remove(migration)
-
+                states[migration] = state.clone()
+            state = migration.mutate_state(state)  # state is cloned inside
+        # Phase 2 -- Run the migrations
+        for migration, _ in plan:
+            state = self.apply_migration(
+                states[migration], migration, fake=fake, fake_initial=fake_initial,
+            )
         return state
 
     def _migrate_all_backwards(self, plan, full_plan, fake):
