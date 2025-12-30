@@ -217,7 +217,7 @@ class BaseCommand:
         that all system checks should be performed. Default value is '__all__'.
 
         To validate an individual application's models
-        rather than all applications' models, call
+        rather than all applications's models, call
         ``self.check(app_configs)`` from ``handle()``, where ``app_configs``
         is the list of application's configuration provided by the
         app registry.
@@ -430,8 +430,8 @@ class BaseCommand:
             debugs = [e for e in all_issues if e.level < checks.INFO and not e.is_silenced()]
             infos = [e for e in all_issues if checks.INFO <= e.level < checks.WARNING and not e.is_silenced()]
             warnings = [e for e in all_issues if checks.WARNING <= e.level < checks.ERROR and not e.is_silenced()]
-            errors = [e for e in all_issues if checks.ERROR <= e.level < checks.CRITICAL and not e.is_silenced()]
-            criticals = [e for e in all_issues if checks.CRITICAL <= e.level and not e.is_silenced()]
+            errors = [e for e in all_issues if checks.ERROR <= e.level < checks.CRITICAL]
+            criticals = [e for e in all_issues if checks.CRITICAL <= e.level]
             sorted_issues = [
                 (criticals, 'CRITICALS'),
                 (errors, 'ERRORS'),
