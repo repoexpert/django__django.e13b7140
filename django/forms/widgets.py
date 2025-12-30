@@ -55,9 +55,6 @@ class Media:
         self._css_lists = [css]
         self._js_lists = [js]
 
-    def __repr__(self):
-        return 'Media(css=%r, js=%r)' % (self._css, self._js)
-
     def __str__(self):
         return self.render()
 
