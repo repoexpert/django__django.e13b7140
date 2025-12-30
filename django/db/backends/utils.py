@@ -193,21 +193,14 @@ def split_identifier(identifier):
     return namespace.strip('"'), name.strip('"')
 
 
-def truncate_name(identifier, length=None, hash_len=4):
+def truncate_name(name, length=None, hash_len=4):
+    """Shortens a string to a repeatable mangled version with the given length.
     """
-    Shorten an SQL identifier to a repeatable mangled version with the given
-    length.
-
-    If a quote stripped name contains a namespace, e.g. USERNAME"."TABLE,
-    truncate the table portion only.
-    """
-    namespace, name = split_identifier(identifier)
-
     if length is None or len(name) <= length:
-        return identifier
+        return name
 
-    digest = names_digest(name, length=hash_len)
-    return '%s%s%s' % ('%s"."' % namespace if namespace else '', name[:length - hash_len], digest)
+    hsh = hashlib.md5(name.encode()).hexdigest()[:hash_len]
+    return '%s%s' % (name[:length - hash_len], hsh)
 
 
 def names_digest(*args, length):
