@@ -81,8 +81,7 @@ def method_decorator(decorator, name=''):
     if not hasattr(decorator, '__iter__'):
         update_wrapper(_dec, decorator)
     # Change the name to aid debugging.
-    obj = decorator if hasattr(decorator, '__name__') else decorator.__class__
-    _dec.__name__ = 'method_decorator(%s)' % obj.__name__
+    _dec.__name__ = 'method_decorator(%s)' % decorator.__name__
     return _dec
 
 
