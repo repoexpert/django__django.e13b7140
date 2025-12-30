@@ -7,11 +7,10 @@ import datetime
 import decimal
 import os
 import platform
-from contextlib import contextmanager
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.db import IntegrityError
+from django.db import IntegrityError, utils
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.utils.asyncio import async_unsafe
 from django.utils.encoding import force_bytes, force_str
@@ -57,33 +56,7 @@ from .introspection import DatabaseIntrospection  # NOQA
 from .operations import DatabaseOperations  # NOQA
 from .schema import DatabaseSchemaEditor  # NOQA
 from .utils import Oracle_datetime, dsn  # NOQA
-from .validation import DatabaseValidation  # NOQA
-
-
-@contextmanager
-def wrap_oracle_errors():
-    try:
-        yield
-    except Database.DatabaseError as e:
-        # cx_Oracle raises a cx_Oracle.DatabaseError exception with the
-        # following attributes and values:
-        #  code = 2091
-        #  message = 'ORA-02091: transaction rolled back
-        #            'ORA-02291: integrity constraint (TEST_DJANGOTEST.SYS
-        #               _C00102056) violated - parent key not found'
-        #            or:
-        #            'ORA-00001: unique constraint (DJANGOTEST.DEFERRABLE_
-        #               PINK_CONSTRAINT) violated
-        # Convert that case to Django's IntegrityError exception.
-        x = e.args[0]
-        if (
-            hasattr(x, 'code') and
-            hasattr(x, 'message') and
-            x.code == 2091 and
-            ('ORA-02291' in x.message or 'ORA-00001' in x.message)
-        ):
-            raise IntegrityError(*tuple(e.args))
-        raise
+from .validation import DatabaseValidation                  # NOQA isort:skip
 
 
 class _UninitializedOperatorsDescriptor:
@@ -279,8 +252,21 @@ class DatabaseWrapper(BaseDatabaseWrapper):
 
     def _commit(self):
         if self.connection is not None:
-            with wrap_oracle_errors():
+            try:
                 return self.connection.commit()
+            except Database.DatabaseError as e:
+                # cx_Oracle raises a cx_Oracle.DatabaseError exception
+                # with the following attributes and values:
+                #  code = 2091
+                #  message = 'ORA-02091: transaction rolled back
+                #            'ORA-02291: integrity constraint (TEST_DJANGOTEST.SYS
+                #               _C00102056) violated - parent key not found'
+                # We convert that particular case to our IntegrityError exception
+                x = e.args[0]
+                if hasattr(x, 'code') and hasattr(x, 'message') \
+                   and x.code == 2091 and 'ORA-02291' in x.message:
+                    raise utils.IntegrityError(*tuple(e.args))
+                raise
 
     # Oracle doesn't support releasing savepoints. But we fake them when query
     # logging is enabled to keep query counts consistent with other backends.
@@ -519,8 +505,7 @@ class FormatStylePlaceholderCursor:
     def execute(self, query, params=None):
         query, params = self._fix_for_params(query, params, unify_by_values=True)
         self._guess_input_sizes([params])
-        with wrap_oracle_errors():
-            return self.cursor.execute(query, self._param_generator(params))
+        return self.cursor.execute(query, self._param_generator(params))
 
     def executemany(self, query, params=None):
         if not params:
@@ -533,8 +518,7 @@ class FormatStylePlaceholderCursor:
         # more than once, we can't make it lazy by using a generator
         formatted = [firstparams] + [self._format_params(p) for p in params_iter]
         self._guess_input_sizes(formatted)
-        with wrap_oracle_errors():
-            return self.cursor.executemany(query, [self._param_generator(p) for p in formatted])
+        return self.cursor.executemany(query, [self._param_generator(p) for p in formatted])
 
     def close(self):
         try:
