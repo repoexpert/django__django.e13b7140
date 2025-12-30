@@ -140,25 +140,6 @@ class ValuesListIterable(BaseIterable):
         return compiler.results_iter(tuple_expected=True, chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size)
 
 
-class NamedValuesListIterable(ValuesListIterable):
-    """
-    Iterable returned by QuerySet.values_list(named=True) that yields a
-    namedtuple for each row.
-    """
-
-    def __iter__(self):
-        queryset = self.queryset
-        if queryset._fields:
-            names = queryset._fields
-        else:
-            query = queryset.query
-            names = [*query.extra_select, *query.values_select, *query.annotation_select]
-        tuple_class = create_namedtuple_class(*names)
-        new = tuple.__new__
-        for row in super().__iter__():
-            yield new(tuple_class, row)
-
-
 class FlatValuesListIterable(BaseIterable):
     """
     Iterable returned by QuerySet.values_list(flat=True) that yields single
@@ -839,35 +820,22 @@ class QuerySet:
         clone._iterable_class = ValuesIterable
         return clone
 
-    def values_list(self, *fields, flat=False, named=False):
-        if flat and named:
-            raise TypeError("'flat' and 'named' can't be used together.")
+    def values_list(self, *fields, flat=False):
         if flat and len(fields) > 1:
             raise TypeError("'flat' is not valid when values_list is called with more than one field.")
 
-        field_names = {f for f in fields if not hasattr(f, 'resolve_expression')}
         _fields = []
         expressions = {}
-        counter = 1
         for field in fields:
             if hasattr(field, 'resolve_expression'):
-                field_id_prefix = getattr(field, 'default_alias', field.__class__.__name__.lower())
-                while True:
-                    field_id = field_id_prefix + str(counter)
-                    counter += 1
-                    if field_id not in field_names:
-                        break
+                field_id = str(id(field))
                 expressions[field_id] = field
                 _fields.append(field_id)
             else:
                 _fields.append(field)
 
         clone = self._values(*_fields, **expressions)
-        clone._iterable_class = (
-            NamedValuesListIterable if named
-            else FlatValuesListIterable if flat
-            else ValuesListIterable
-        )
+        clone._iterable_class = FlatValuesListIterable if flat else ValuesListIterable
         return clone
 
     def dates(self, field_name, kind, order='ASC'):
