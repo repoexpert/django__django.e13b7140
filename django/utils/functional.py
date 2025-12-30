@@ -95,7 +95,7 @@ def lazy(func, *resultclasses):
             self.__kw = kw
             if not self.__prepared:
                 self.__prepare_class__()
-            self.__class__.__prepared = True
+            self.__prepared = True
 
         def __reduce__(self):
             return (
