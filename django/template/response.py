@@ -33,7 +33,7 @@ class SimpleTemplateResponse(HttpResponse):
         # content argument doesn't make sense here because it will be replaced
         # with rendered template so we always pass empty string in order to
         # prevent errors and provide shorter signature.
-        super().__init__('', content_type, status, charset=charset, headers=headers)
+        super().__init__('', content_type, status, charset, headers=headers)
 
         # _is_rendered tracks whether the template and context has been baked
         # into a final response.
