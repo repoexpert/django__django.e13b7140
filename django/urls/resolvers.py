@@ -194,7 +194,7 @@ class RegexPattern(CheckURLMixin):
             ) from e
 
     def __str__(self):
-        return str(self._regex)
+        return self._regex
 
 
 _PATH_PARAMETER_COMPONENT_RE = _lazy_re_compile(
@@ -288,7 +288,7 @@ class RoutePattern(CheckURLMixin):
         return re.compile(_route_to_regex(route, self._is_endpoint)[0])
 
     def __str__(self):
-        return str(self._route)
+        return self._route
 
 
 class LocalePrefixPattern:
