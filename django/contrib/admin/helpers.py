@@ -376,7 +376,7 @@ class InlineAdminForm(AdminForm):
             # Also search any parents for an auto field. (The pk info is
             # propagated to child models so that does not need to be checked
             # in parents.)
-            any(parent._meta.auto_field or not parent._meta.model._meta.pk.editable
+            any(parent._meta.auto_field
                 for parent in self.form._meta.model._meta.get_parent_list())
         )
 
