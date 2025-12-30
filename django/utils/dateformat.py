@@ -45,19 +45,8 @@ class Formatter:
 
 
 class TimeFormat(Formatter):
-
-    def __init__(self, obj):
-        self.data = obj
-        self.timezone = None
-
-        # We only support timezone when formatting datetime objects,
-        # not date objects (timezone information not appropriate),
-        # or time objects (against established django policy).
-        if isinstance(obj, datetime.datetime):
-            if is_naive(obj):
-                self.timezone = get_default_timezone()
-            else:
-                self.timezone = obj.tzinfo
+    def __init__(self, t):
+        self.data = t
 
     def a(self):
         "'a.m.' or 'p.m.'"
@@ -70,22 +59,6 @@ class TimeFormat(Formatter):
         if self.data.hour > 11:
             return _('PM')
         return _('AM')
-
-    def e(self):
-        """
-        Timezone name.
-
-        If timezone information is not available, return an empty string.
-        """
-        if not self.timezone:
-            return ""
-
-        try:
-            if hasattr(self.data, 'tzinfo') and self.data.tzinfo:
-                return self.data.tzname() or ''
-        except NotImplementedError:
-            pass
-        return ""
 
     def f(self):
         """
@@ -118,22 +91,6 @@ class TimeFormat(Formatter):
         "Minutes; i.e. '00' to '59'"
         return '%02d' % self.data.minute
 
-    def O(self):  # NOQA: E743, E741
-        """
-        Difference to Greenwich time in hours; e.g. '+0200', '-0430'.
-
-        If timezone information is not available, return an empty string.
-        """
-        if not self.timezone:
-            return ""
-
-        seconds = self.Z()
-        if seconds == "":
-            return ""
-        sign = '-' if seconds < 0 else '+'
-        seconds = abs(seconds)
-        return "%s%02d%02d" % (sign, seconds // 3600, (seconds // 60) % 60)
-
     def P(self):
         """
         Time, in 12-hour hours, minutes and 'a.m.'/'p.m.', with minutes left off
@@ -151,58 +108,24 @@ class TimeFormat(Formatter):
         "Seconds; i.e. '00' to '59'"
         return '%02d' % self.data.second
 
-    def T(self):
-        """
-        Time zone of this machine; e.g. 'EST' or 'MDT'.
-
-        If timezone information is not available, return an empty string.
-        """
-        if not self.timezone:
-            return ""
-
-        name = None
-        try:
-            name = self.timezone.tzname(self.data)
-        except Exception:
-            # pytz raises AmbiguousTimeError during the autumn DST change.
-            # This happens mainly when __init__ receives a naive datetime
-            # and sets self.timezone = get_default_timezone().
-            pass
-        if name is None:
-            name = self.format('O')
-        return str(name)
-
     def u(self):
         "Microseconds; i.e. '000000' to '999999'"
         return '%06d' % self.data.microsecond
 
-    def Z(self):
-        """
-        Time zone offset in seconds (i.e. '-43200' to '43200'). The offset for
-        timezones west of UTC is always negative, and for those east of UTC is
-        always positive.
-
-        If timezone information is not available, return an empty string.
-        """
-        if not self.timezone:
-            return ""
-
-        try:
-            offset = self.timezone.utcoffset(self.data)
-        except Exception:
-            # pytz raises AmbiguousTimeError during the autumn DST change.
-            # This happens mainly when __init__ receives a naive datetime
-            # and sets self.timezone = get_default_timezone().
-            return ""
-
-        # `offset` is a datetime.timedelta. For negative values (to the west of
-        # UTC) only days can be negative (days=-1) and seconds are always
-        # positive. e.g. UTC-1 -> timedelta(days=-1, seconds=82800, microseconds=0)
-        # Positive offsets have days=0
-        return offset.days * 86400 + offset.seconds
-
 
 class DateFormat(TimeFormat):
+    year_days = [None, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+
+    def __init__(self, dt):
+        # Accepts either a datetime or date object.
+        self.data = dt
+        self.timezone = None
+        if isinstance(dt, datetime.datetime):
+            if is_naive(dt):
+                self.timezone = LocalTimezone(dt)
+            else:
+                self.timezone = dt.tzinfo
+
     def b(self):
         "Month, textual, 3 letters, lowercase; e.g. 'jan'"
         return MONTHS_3[self.data.month]
@@ -221,6 +144,17 @@ class DateFormat(TimeFormat):
     def D(self):
         "Day of the week, textual, 3 letters; e.g. 'Fri'"
         return WEEKDAYS_ABBR[self.data.weekday()]
+
+    def e(self):
+        "Timezone name if available"
+        try:
+            if hasattr(self.data, 'tzinfo') and self.data.tzinfo:
+                # Have to use tzinfo.tzname and not datetime.tzname
+                # because datatime.tzname does not expect Unicode
+                return self.data.tzinfo.tzname(self.data) or ""
+        except NotImplementedError:
+            pass
+        return ""
 
     def E(self):
         "Alternative month names as required by some locales. Proprietary extension."
@@ -275,18 +209,16 @@ class DateFormat(TimeFormat):
         "ISO 8601 year number matching the ISO week number (W)"
         return self.data.isocalendar()[0]
 
+    def O(self):
+        "Difference to Greenwich time in hours; e.g. '+0200', '-0430'"
+        seconds = self.Z()
+        sign = '-' if seconds < 0 else '+'
+        seconds = abs(seconds)
+        return "%s%02d%02d" % (sign, seconds // 3600, (seconds // 60) % 60)
+
     def r(self):
-        "RFC 5322 formatted date; e.g. 'Thu, 21 Dec 2000 16:01:07 +0200'"
-        if type(self.data) is datetime.date:
-            raise TypeError(
-                "The format for date objects may not contain time-related "
-                "format specifiers (found 'r')."
-            )
-        if is_naive(self.data):
-            dt = make_aware(self.data, timezone=self.timezone)
-        else:
-            dt = self.data
-        return format_datetime_rfc5322(dt)
+        "RFC 2822 formatted date; e.g. 'Thu, 21 Dec 2000 16:01:07 +0200'"
+        return self.format('D, j M Y H:i:s O')
 
     def S(self):
         "English ordinal suffix for the day of the month, 2 characters; i.e. 'st', 'nd', 'rd' or 'th'"
@@ -304,6 +236,13 @@ class DateFormat(TimeFormat):
     def t(self):
         "Number of days in the given month; i.e. '28' to '31'"
         return '%02d' % calendar.monthrange(self.data.year, self.data.month)[1]
+
+    def T(self):
+        "Time zone of this machine; e.g. 'EST' or 'MDT'"
+        name = self.timezone.tzname(self.data) if self.timezone else None
+        if name is None:
+            name = self.format('O')
+        return six.text_type(name)
 
     def U(self):
         "Seconds since the Unix epoch (January 1 1970 00:00:00 GMT)"
@@ -329,8 +268,26 @@ class DateFormat(TimeFormat):
         return self.data.year
 
     def z(self):
-        """Day of the year, i.e. 1 to 366."""
-        return self.data.timetuple().tm_yday
+        "Day of the year; i.e. 1 to 366"
+        doy = self.year_days[self.data.month] + self.data.day
+        if self.L() and self.data.month > 2:
+            doy += 1
+        return doy
+
+    def Z(self):
+        """
+        Time zone offset in seconds (i.e. '-43200' to '43200'). The offset for
+        timezones west of UTC is always negative, and for those east of UTC is
+        always positive.
+        """
+        if not self.timezone:
+            return 0
+        offset = self.timezone.utcoffset(self.data)
+        # `offset` is a datetime.timedelta. For negative values (to the west of
+        # UTC) only days can be negative (days=-1) and seconds are always
+        # positive. e.g. UTC-1 -> timedelta(days=-1, seconds=82800, microseconds=0)
+        # Positive offsets have days=0
+        return offset.days * 86400 + offset.seconds
 
 
 def format(value, format_string):
