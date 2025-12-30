@@ -142,7 +142,7 @@ class Command(BaseCommand):
                     if att_name == 'id' and extra_params == {'primary_key': True}:
                         if field_type == 'AutoField(':
                             continue
-                        elif field_type == connection.features.introspected_field_types['AutoField'] + '(':
+                        elif field_type == 'IntegerField(' and not connection.features.can_introspect_autofield:
                             comment_notes.append('AutoField?')
 
                     # Add 'null' and 'blank', if the 'null_ok' flag was present in the

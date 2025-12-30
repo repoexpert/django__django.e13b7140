@@ -19,6 +19,13 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     supports_timezones = False
     max_query_params = 999
     supports_mixed_date_datetime_comparisons = False
+    can_introspect_autofield = True
+    can_introspect_decimal_field = False
+    can_introspect_duration_field = False
+    can_introspect_positive_integer_field = True
+    can_introspect_small_integer_field = True
+    introspected_big_auto_field_type = 'AutoField'
+    introspected_small_auto_field_type = 'AutoField'
     supports_transactions = True
     atomic_transactions = False
     can_rollback_ddl = True
@@ -90,23 +97,13 @@ class DatabaseFeatures(BaseDatabaseFeatures):
         return Database.sqlite_version_info >= (3, 26, 0)
 
     @cached_property
-    def introspected_field_types(self):
-        return{
-            **super().introspected_field_types,
-            'BigAutoField': 'AutoField',
-            'DurationField': 'BigIntegerField',
-            'GenericIPAddressField': 'CharField',
-            'SmallAutoField': 'AutoField',
-        }
-
-    @cached_property
     def supports_json_field(self):
-        with self.connection.cursor() as cursor:
-            try:
-                with transaction.atomic(self.connection.alias):
+        try:
+            with transaction.atomic(self.connection.alias):
+                with self.connection.cursor() as cursor:
                     cursor.execute('SELECT JSON(\'{"a": "b"}\')')
-            except OperationalError:
-                return False
+        except OperationalError:
+            return False
         return True
 
     can_introspect_json_field = property(operator.attrgetter('supports_json_field'))
