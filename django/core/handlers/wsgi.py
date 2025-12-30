@@ -124,9 +124,36 @@ class WSGIHandler(base.BaseHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.load_middleware()
+        # Set up middleware if it has not been configured.
+        if self._request_middleware is None:
+            with self.initLock:
+                try:
+                    # Check that middleware is still uninitialized.
+                    if self._request_middleware is None:
+                        self.load_middleware()
+                except Exception:
+                    # Unload whatever middleware we got
+                    self._request_middleware = None
+                    raise
 
     def __call__(self, environ, start_response):
+        # DEPRECATED: The `initLock` is deprecated in favor of `__init__()`.
+        # This can be removed in Django 3.0.
+        #
+        # Set up middleware if it has not been configured.
+        # This can happen if the handler is called directly without invoking
+        # the __init__ method first.
+        if self._request_middleware is None:
+            with self.initLock:
+                try:
+                    # Check that middleware is still uninitialized.
+                    if self._request_middleware is None:
+                        self.load_middleware()
+                except Exception:
+                    # Unload whatever middleware we got
+                    self._request_middleware = None
+                    raise
+
         set_script_prefix(get_script_name(environ))
         signals.request_started.send(sender=self.__class__, environ=environ)
         request = self.request_class(environ)
