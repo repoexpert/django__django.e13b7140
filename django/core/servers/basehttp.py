@@ -161,15 +161,37 @@ class WSGIRequestHandler(simple_server.WSGIRequestHandler):
         level(format, *args, extra=extra)
 
     def get_environ(self):
-        # Strip all headers with underscores in the name before constructing
-        # the WSGI environ. This prevents header-spoofing based on ambiguity
-        # between underscores and dashes both normalized to underscores in WSGI
-        # env vars. Nginx and Apache 2.4+ both do this as well.
-        for k in self.headers:
-            if '_' in k:
-                del self.headers[k]
+        env = self.server.base_environ.copy()
+        env['SERVER_PROTOCOL'] = self.request_version
+        env['REQUEST_METHOD'] = self.command
+        if '?' in self.path:
+            path,query = self.path.split('?',1)
+        else:
+            path,query = self.path,''
 
-        return super().get_environ()
+        env['PATH_INFO'] = urllib.unquote(path)
+        env['QUERY_STRING'] = query
+        env['REMOTE_ADDR'] = self.client_address[0]
+
+        if self.headers.typeheader is None:
+            env['CONTENT_TYPE'] = self.headers.type
+        else:
+            env['CONTENT_TYPE'] = self.headers.typeheader
+
+        length = self.headers.getheader('content-length')
+        if length:
+            env['CONTENT_LENGTH'] = length
+
+        for h in self.headers.headers:
+            k,v = h.split(':',1)
+            k=k.replace('-','_').upper(); v=v.strip()
+            if k in env:
+                continue                    # skip content length, type,etc.
+            if 'HTTP_'+k in env:
+                env['HTTP_'+k] += ','+v     # comma-separate multiple headers
+            else:
+                env['HTTP_'+k] = v
+        return env
 
     def handle(self):
         self.close_connection = True
