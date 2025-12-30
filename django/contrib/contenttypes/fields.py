@@ -227,14 +227,17 @@ class GenericForeignKey(FieldCacheMixin):
         ct_id = getattr(instance, f.get_attname(), None)
         pk_val = getattr(instance, self.fk_field)
 
-        rel_obj = self.get_cached_value(instance, default=None)
-        if rel_obj is not None:
-            ct_match = ct_id == self.get_content_type(obj=rel_obj, using=instance._state.db).id
-            pk_match = rel_obj._meta.pk.to_python(pk_val) == rel_obj.pk
-            if ct_match and pk_match:
-                return rel_obj
-            else:
+        try:
+            rel_obj = self.get_cached_value(instance)
+        except AttributeError:
+            rel_obj = None
+        else:
+            if rel_obj and (ct_id != self.get_content_type(obj=rel_obj, using=instance._state.db).id or
+                            rel_obj._meta.pk.to_python(pk_val) != rel_obj._get_pk_val()):
                 rel_obj = None
+
+        if rel_obj is not None:
+            return rel_obj
         if ct_id is not None:
             ct = self.get_content_type(id=ct_id, using=instance._state.db)
             try:
