@@ -255,9 +255,6 @@ class BaseDatabaseFeatures:
     create_test_procedure_without_params_sql = None
     create_test_procedure_with_int_param_sql = None
 
-    # Does the backend support keyword parameters for cursor.callproc()?
-    supports_callproc_kwargs = False
-
     # What formats does the backend EXPLAIN syntax support?
     supported_explain_formats = set()
 

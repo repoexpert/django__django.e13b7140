@@ -44,23 +44,13 @@ class CursorWrapper:
     # The following methods cannot be implemented in __getattr__, because the
     # code must run when the method is invoked, not just when it is accessed.
 
-    def callproc(self, procname, params=None, kparams=None):
-        # Keyword parameters for callproc aren't supported in PEP 249, but the
-        # database driver may support them (e.g. cx_Oracle).
-        if kparams is not None and not self.db.features.supports_callproc_kwargs:
-            raise NotSupportedError(
-                'Keyword parameters for callproc are not supported on this '
-                'database backend.'
-            )
+    def callproc(self, procname, params=None):
         self.db.validate_no_broken_transaction()
         with self.db.wrap_database_errors:
-            if params is None and kparams is None:
+            if params is None:
                 return self.cursor.callproc(procname)
-            elif kparams is None:
-                return self.cursor.callproc(procname, params)
             else:
-                params = params or ()
-                return self.cursor.callproc(procname, params, kparams)
+                return self.cursor.callproc(procname, params)
 
     def execute(self, sql, params=None):
         return self._execute_with_wrappers(sql, params, many=False, executor=self._execute)
