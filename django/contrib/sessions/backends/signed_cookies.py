@@ -18,9 +18,7 @@ class SessionStore(SessionBase):
                 max_age=self.get_session_cookie_age(),
                 salt='django.contrib.sessions.backends.signed_cookies',
             )
-        except Exception:
-            # BadSignature, ValueError, or unpickling exceptions. If any of
-            # these happen, reset the session.
+        except (signing.BadSignature, ValueError):
             self.create()
         return {}
 
