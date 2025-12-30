@@ -107,13 +107,6 @@ END;
     # This regexp matches all time zone names from the zoneinfo database.
     _tzname_re = _lazy_re_compile(r'^[\w/:+-]+$')
 
-    def _prepare_tzname_delta(self, tzname):
-        if '+' in tzname:
-            return tzname[tzname.find('+'):]
-        elif '-' in tzname:
-            return tzname[tzname.find('-'):]
-        return tzname
-
     def _convert_field_to_tz(self, field_name, tzname):
         if not (settings.USE_TZ and tzname):
             return field_name
@@ -126,7 +119,7 @@ END;
             return "CAST((FROM_TZ(%s, '%s') AT TIME ZONE '%s') AS TIMESTAMP)" % (
                 field_name,
                 self.connection.timezone_name,
-                self._prepare_tzname_delta(tzname),
+                tzname,
             )
         return field_name
 

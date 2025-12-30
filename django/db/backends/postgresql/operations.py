@@ -1,3 +1,4 @@
+```python
 from psycopg2.extras import Inet
 
 from django.conf import settings
@@ -43,16 +44,9 @@ class DatabaseOperations(BaseDatabaseOperations):
         # https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-TRUNC
         return "DATE_TRUNC('%s', %s)" % (lookup_type, field_name)
 
-    def _prepare_tzname_delta(self, tzname):
-        if '+' in tzname:
-            return tzname.replace('+', '-')
-        elif '-' in tzname:
-            return tzname.replace('-', '+')
-        return tzname
-
     def _convert_field_to_tz(self, field_name, tzname):
-        if tzname and settings.USE_TZ:
-            field_name = "%s AT TIME ZONE '%s'" % (field_name, self._prepare_tzname_delta(tzname))
+        if settings.USE_TZ:
+            field_name = "%s AT TIME ZONE '%s'" % (field_name, tzname)
         return field_name
 
     def datetime_cast_date_sql(self, field_name, tzname):
@@ -225,51 +219,4 @@ class DatabaseOperations(BaseDatabaseOperations):
                 self.quote_name(field.column),
             ) for field in fields
         ]
-        return 'RETURNING %s' % ', '.join(columns), ()
-
-    def bulk_insert_sql(self, fields, placeholder_rows):
-        placeholder_rows_sql = (", ".join(row) for row in placeholder_rows)
-        values_sql = ", ".join("(%s)" % sql for sql in placeholder_rows_sql)
-        return "VALUES " + values_sql
-
-    def adapt_datefield_value(self, value):
-        return value
-
-    def adapt_datetimefield_value(self, value):
-        return value
-
-    def adapt_timefield_value(self, value):
-        return value
-
-    def adapt_decimalfield_value(self, value, max_digits=None, decimal_places=None):
-        return value
-
-    def adapt_ipaddressfield_value(self, value):
-        if value:
-            return Inet(value)
-        return None
-
-    def subtract_temporals(self, internal_type, lhs, rhs):
-        if internal_type == 'DateField':
-            lhs_sql, lhs_params = lhs
-            rhs_sql, rhs_params = rhs
-            params = (*lhs_params, *rhs_params)
-            return "(interval '1 day' * (%s - %s))" % (lhs_sql, rhs_sql), params
-        return super().subtract_temporals(internal_type, lhs, rhs)
-
-    def explain_query_prefix(self, format=None, **options):
-        prefix = super().explain_query_prefix(format)
-        extra = {}
-        if format:
-            extra['FORMAT'] = format
-        if options:
-            extra.update({
-                name.upper(): 'true' if value else 'false'
-                for name, value in options.items()
-            })
-        if extra:
-            prefix += ' (%s)' % ', '.join('%s %s' % i for i in extra.items())
-        return prefix
-
-    def ignore_conflicts_suffix_sql(self, ignore_conflicts=None):
-        return 'ON CONFLICT DO NOTHING' if ignore_conflicts else super().ignore_conflicts_suffix_sql(ignore_conflicts)
+        return 'RETURNING %s' % ', '.join
