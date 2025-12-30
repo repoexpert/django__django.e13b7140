@@ -318,12 +318,12 @@ def get_language_info(lang_code):
             info = lang_info
     except KeyError:
         if '-' not in lang_code:
-            raise KeyError("Unknown language code %s." % lang_code)
+            raise KeyError("Unknown language code %r." % lang_code)
         generic_lang_code = lang_code.split('-')[0]
         try:
             info = LANG_INFO[generic_lang_code]
         except KeyError:
-            raise KeyError("Unknown language code %s and %s." % (lang_code, generic_lang_code))
+            raise KeyError("Unknown language code %r and %r." % (lang_code, generic_lang_code))
 
     if info:
         info['name_translated'] = gettext_lazy(info['name'])
