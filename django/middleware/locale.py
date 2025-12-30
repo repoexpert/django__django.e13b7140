@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.conf.urls.i18n import is_language_prefix_patterns_used
 from django.http import HttpResponseRedirect
-from django.urls import get_script_prefix, is_valid_path
+from django.urls import is_valid_path
 from django.utils import translation
 from django.utils.cache import patch_vary_headers
 from django.utils.deprecation import MiddlewareMixin
@@ -45,14 +45,9 @@ class LocaleMiddleware(MiddlewareMixin):
             )
 
             if path_valid or path_needs_slash:
-                script_prefix = get_script_prefix()
-                # Insert language after the script prefix and before the
-                # rest of the URL
-                language_url = request.get_full_path(force_append_slash=path_needs_slash).replace(
-                    script_prefix,
-                    '%s%s/' % (script_prefix, language),
-                    1
-                )
+                language_url = "%s://%s/%s%s" % (
+                    request.scheme, request.get_host(), language,
+                    request.get_full_path())
                 return self.response_redirect_class(language_url)
 
         if not (i18n_patterns_used and language_from_path):
