@@ -182,8 +182,6 @@ class RenderContext(BaseContext):
     rendering of other templates as they would if they were stored in the normal
     template context.
     """
-    template = None
-
     def __iter__(self):
         yield from self.dicts[-1]
 
@@ -195,19 +193,6 @@ class RenderContext(BaseContext):
 
     def __getitem__(self, key):
         return self.dicts[-1][key]
-
-    @contextmanager
-    def push_state(self, template, isolated_context=True):
-        initial = self.template
-        self.template = template
-        if isolated_context:
-            self.push()
-        try:
-            yield
-        finally:
-            self.template = initial
-            if isolated_context:
-                self.pop()
 
 
 class RequestContext(Context):
