@@ -8,15 +8,16 @@ from django.http import (
 )
 from django.template import loader
 from django.urls import NoReverseMatch, reverse
+from django.utils.encoding import force_text
 from django.utils.functional import Promise
 
 
-def render(request, template_name, context=None, content_type=None, status=None, using=None):
+def render_to_response(template_name, context=None, content_type=None, status=None, using=None):
     """
-    Return a HttpResponse whose content is filled with the result of calling
+    Returns a HttpResponse whose content is filled with the result of calling
     django.template.loader.render_to_string() with the passed arguments.
     """
-    content = loader.render_to_string(template_name, context, request, using=using)
+    content = loader.render_to_string(template_name, context, using=using)
     return HttpResponse(content, content_type, status)
 
 
