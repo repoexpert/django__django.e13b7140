@@ -1428,7 +1428,6 @@ class RawQuerySet:
         self.query = query or sql.RawQuery(sql=raw_query, using=self.db, params=params)
         self.params = params or ()
         self.translations = translations or {}
-        self._result_cache = None
         self._prefetch_related_lookups = ()
         self._prefetch_done = False
 
@@ -1479,10 +1478,6 @@ class RawQuerySet:
         return bool(self._result_cache)
 
     def __iter__(self):
-        self._fetch_all()
-        return iter(self._result_cache)
-
-    def iterator(self):
         # Cache some things for performance reasons outside the loop.
         db = self.db
         compiler = connections[db].ops.compiler('SQLCompiler')(
