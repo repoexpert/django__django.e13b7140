@@ -63,12 +63,12 @@ class ContentTypeManager(models.Manager):
         """
         Given *models, return a dictionary mapping {model: content_type}.
         """
+        # Final results
         results = {}
-        # Models that aren't already in the cache.
+        # models that aren't already in the cache
         needed_app_labels = set()
         needed_models = set()
-        # Mapping of opts to the list of models requiring it.
-        needed_opts = defaultdict(list)
+        needed_opts = set()
         for model in models:
             opts = self._get_opts(model, for_concrete_models)
             try:
@@ -76,29 +76,28 @@ class ContentTypeManager(models.Manager):
             except KeyError:
                 needed_app_labels.add(opts.app_label)
                 needed_models.add(opts.model_name)
-                needed_opts[opts].append(model)
+                needed_opts.add(opts)
             else:
                 results[model] = ct
         if needed_opts:
-            # Lookup required content types from the DB.
             cts = self.filter(
                 app_label__in=needed_app_labels,
                 model__in=needed_models
             )
             for ct in cts:
-                opts_models = needed_opts.pop(ct.model_class()._meta, [])
-                for model in opts_models:
+                model = ct.model_class()
+                if model._meta in needed_opts:
                     results[model] = ct
+                    needed_opts.remove(model._meta)
                 self._add_to_cache(self.db, ct)
-        # Create content types that weren't in the cache or DB.
-        for opts, opts_models in needed_opts.items():
+        # These weren't in the cache, or the DB, create them.
+        for opts in needed_opts:
             ct = self.create(
                 app_label=opts.app_label,
                 model=opts.model_name,
             )
             self._add_to_cache(self.db, ct)
-            for model in opts_models:
-                results[model] = ct
+            results[ct.model_class()] = ct
         return results
 
     def get_for_id(self, id):
