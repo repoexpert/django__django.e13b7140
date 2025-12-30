@@ -339,10 +339,8 @@ class SQLCompiler:
                 # on verbatim.
                 table, col = col.split('.', 1)
                 order_by.append((
-                    OrderBy(
-                        RawSQL('%s.%s' % (self.quote_name_unless_alias(table), col), []),
-                        descending=descending
-                    ), False))
+                    OrderBy(RawSQL('%s.%s' % (self.quote_name_unless_alias(table), col), [])),
+                    False))
                 continue
 
             if not self.query.extra or col not in self.query.extra:
