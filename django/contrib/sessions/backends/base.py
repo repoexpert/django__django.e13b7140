@@ -13,6 +13,7 @@ from django.utils.crypto import (
     constant_time_compare, get_random_string, salted_hmac,
 )
 from django.utils.deprecation import RemovedInDjango40Warning
+from django.utils.encoding import force_bytes
 from django.utils.module_loading import import_string
 from django.utils.translation import LANGUAGE_SESSION_KEY
 
@@ -141,7 +142,7 @@ class SessionBase:
 
     def _legacy_decode(self, session_data):
         # RemovedInDjango40Warning: pre-Django 3.1 format will be invalid.
-        encoded_data = base64.b64decode(session_data.encode('ascii'))
+        encoded_data = base64.b64decode(force_bytes(session_data))
         try:
             # could produce ValueError if there is no ':'
             hash, serialized = encoded_data.split(b':', 1)
