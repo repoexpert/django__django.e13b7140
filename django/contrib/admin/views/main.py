@@ -107,23 +107,16 @@ class ChangeList:
         self.title = title % self.opts.verbose_name
         self.pk_attname = self.lookup_opts.pk.attname
 
-    def get_filters_params(self, params=None):
-        """
-        Return all params except IGNORED_PARAMS.
-        """
-        params = params or self.params
-        lookup_params = params.copy()  # a dictionary of the query string
+    def get_filters(self, request):
+        lookup_params = self.params.copy()  # a dictionary of the query string
+        use_distinct = False
+        has_active_filters = False
+
         # Remove all the parameters that are globally and systematically
         # ignored.
         for ignored in IGNORED_PARAMS:
             if ignored in lookup_params:
                 del lookup_params[ignored]
-        return lookup_params
-
-    def get_filters(self, request):
-        lookup_params = self.get_filters_params()
-        use_distinct = False
-        has_active_filters = False
 
         for key, value in lookup_params.items():
             if not self.model_admin.lookup_allowed(key, value):
@@ -235,10 +228,13 @@ class ChangeList:
         result_count = paginator.count
 
         # Get the total number of objects, with no admin filters applied.
-        if self.model_admin.show_full_result_count:
-            full_result_count = self.root_queryset.count()
+        # Perform a slight optimization: Check to see whether any filters were
+        # given. If not, use paginator.hits to calculate the number of objects,
+        # because we've already done paginator.hits and the value is cached.
+        if not self.queryset.query.where:
+            full_result_count = result_count
         else:
-            full_result_count = None
+            full_result_count = self.root_queryset.count()
         can_show_all = result_count <= self.list_max_show_all
         multi_page = result_count > self.list_per_page
 
@@ -483,9 +479,13 @@ class ChangeList:
         qs, search_use_distinct = self.model_admin.get_search_results(request, qs, self.query)
 
         # Set query string for clearing all filters.
+        lookup_params = self.params.copy()
+        for ignored in IGNORED_PARAMS:
+            if ignored in lookup_params:
+                del lookup_params[ignored]
         self.clear_all_filters_qs = self.get_query_string(
             new_params=remaining_lookup_params,
-            remove=self.get_filters_params(),
+            remove=lookup_params,
         )
         # Remove duplicates from results, if necessary
         if filters_use_distinct | search_use_distinct:
