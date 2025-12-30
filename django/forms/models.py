@@ -91,7 +91,16 @@ def model_to_dict(instance, fields=None, exclude=None):
             continue
         if exclude and f.name in exclude:
             continue
-        data[f.name] = f.value_from_object(instance)
+        if f.many_to_many:
+            # If the object doesn't have a primary key yet, just use an empty
+            # list for its many-to-many fields. They can't be saved yet anyway.
+            if instance.pk is None:
+                data[f.name] = []
+            else:
+                # MultipleChoiceWidget needs a list of pks, not object instances.
+                data[f.name] = [obj.pk for obj in f.value_from_object(instance)]
+        else:
+            data[f.name] = f.value_from_object(instance)
     return data
 
 
