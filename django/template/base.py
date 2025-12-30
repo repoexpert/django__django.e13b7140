@@ -707,7 +707,7 @@ class FilterExpression:
         # First argument, filter input, is implied.
         plen = len(provided) + 1
         # Check to see if a decorator is providing the real function.
-        func = inspect.unwrap(func)
+        func = getattr(func, '_decorated_function', func)
 
         args, _, _, defaults, _, _, _ = inspect.getfullargspec(func)
         alen = len(args)
