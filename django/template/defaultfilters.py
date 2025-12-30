@@ -188,7 +188,7 @@ def iriencode(value):
 
 @register.filter(is_safe=True, needs_autoescape=True)
 @stringfilter
-def linenumbers(value, autoescape=True):
+def linenumbers(value, autoescape=None):
     """Display text with line numbers."""
     lines = value.split('\n')
     # Find the maximum width of the line count, for use with zero padding
@@ -339,14 +339,14 @@ def urlencode(value, safe=None):
 
 @register.filter(is_safe=True, needs_autoescape=True)
 @stringfilter
-def urlize(value, autoescape=True):
+def urlize(value, autoescape=None):
     """Convert URLs in plain text into clickable links."""
     return mark_safe(_urlize(value, nofollow=True, autoescape=autoescape))
 
 
 @register.filter(is_safe=True, needs_autoescape=True)
 @stringfilter
-def urlizetrunc(value, limit, autoescape=True):
+def urlizetrunc(value, limit, autoescape=None):
     """
     Convert URLs into clickable links, truncating URLs to the given character
     limit, and adding 'rel=nofollow' attribute to discourage spamming.
@@ -426,7 +426,7 @@ def force_escape(value):
 
 @register.filter("linebreaks", is_safe=True, needs_autoescape=True)
 @stringfilter
-def linebreaks_filter(value, autoescape=True):
+def linebreaks_filter(value, autoescape=None):
     """
     Replace line breaks in plain text with appropriate HTML; a single
     newline becomes an HTML line break (``<br>``) and a new line
@@ -438,7 +438,7 @@ def linebreaks_filter(value, autoescape=True):
 
 @register.filter(is_safe=True, needs_autoescape=True)
 @stringfilter
-def linebreaksbr(value, autoescape=True):
+def linebreaksbr(value, autoescape=None):
     """
     Convert all newlines in a piece of plain text to HTML line breaks
     (``<br>``).
@@ -538,7 +538,7 @@ def first(value):
 
 
 @register.filter(is_safe=True, needs_autoescape=True)
-def join(value, arg, autoescape=True):
+def join(value, arg, autoescape=None):
     """Join a list with a string, like Python's ``str.join(list)``."""
     try:
         if autoescape:
@@ -601,7 +601,7 @@ def slice_filter(value, arg):
 
 
 @register.filter(is_safe=True, needs_autoescape=True)
-def unordered_list(value, autoescape=True):
+def unordered_list(value, autoescape=None):
     """
     Recursively take a self-nested list and return an HTML unordered list --
     WITHOUT opening and closing <ul> tags.
