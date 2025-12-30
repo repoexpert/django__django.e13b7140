@@ -717,7 +717,7 @@ class Query(BaseExpression):
             # models.
             workset = {}
             for model, values in seen.items():
-                for field in model._meta.local_fields:
+                for field in model._meta.fields:
                     if field not in values:
                         m = field.model._meta.concrete_model
                         add_to_dict(workset, m, field)
