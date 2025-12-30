@@ -18,10 +18,6 @@ class Command(BaseCommand):
             help='App label of the application to squash migrations for.',
         )
         parser.add_argument(
-            'start_migration_name', nargs='?',
-            help='Migrations will be squashed starting from and including this migration.',
-        )
-        parser.add_argument(
             'migration_name',
             help='Migrations will be squashed until and including this migration.',
         )
@@ -47,7 +43,6 @@ class Command(BaseCommand):
         self.verbosity = options['verbosity']
         self.interactive = options['interactive']
         app_label = options['app_label']
-        start_migration_name = options['start_migration_name']
         migration_name = options['migration_name']
         no_optimize = options['no_optimize']
         squashed_name = options['squashed_name']
@@ -65,7 +60,18 @@ class Command(BaseCommand):
                 "it makes no sense)" % app_label
             )
 
-        migration = self.find_migration(loader, app_label, migration_name)
+        try:
+            migration = loader.get_migration_by_prefix(app_label, migration_name)
+        except AmbiguityError:
+            raise CommandError(
+                "More than one migration matches '%s' in app '%s'. Please be "
+                "more specific." % (migration_name, app_label)
+            )
+        except KeyError:
+            raise CommandError(
+                "Cannot find a migration matching '%s' from app '%s'." %
+                (migration_name, app_label)
+            )
 
         # Work out the list of predecessor migrations
         migrations_to_squash = [
@@ -73,21 +79,6 @@ class Command(BaseCommand):
             for al, mn in loader.graph.forwards_plan((migration.app_label, migration.name))
             if al == migration.app_label
         ]
-
-        if start_migration_name:
-            start_migration = self.find_migration(loader, app_label, start_migration_name)
-            start = loader.get_migration(start_migration.app_label, start_migration.name)
-            try:
-                start_index = migrations_to_squash.index(start)
-                migrations_to_squash = migrations_to_squash[start_index:]
-            except ValueError:
-                raise CommandError(
-                    "The migration '%s' cannot be found. Maybe it comes after "
-                    "the migration '%s'?\n"
-                    "Have a look at:\n"
-                    "  python manage.py showmigrations %s\n"
-                    "to debug this issue." % (start_migration, migration, app_label)
-                )
 
         # Tell them what we're doing and optionally ask if we should proceed
         if self.verbosity > 0 or self.interactive:
@@ -112,9 +103,6 @@ class Command(BaseCommand):
         # double-squashing
         operations = []
         dependencies = set()
-        # We need to take all dependencies from the first migration in the list
-        # as it may be 0002 depending on 0001
-        first_migration = True
         for smigration in migrations_to_squash:
             if smigration.replaces:
                 raise CommandError(
@@ -129,9 +117,8 @@ class Command(BaseCommand):
                         dependencies.add(("__setting__", "AUTH_USER_MODEL"))
                     else:
                         dependencies.add(dependency)
-                elif dependency[0] != smigration.app_label or first_migration:
+                elif dependency[0] != smigration.app_label:
                     dependencies.add(dependency)
-            first_migration = False
 
         if no_optimize:
             if self.verbosity > 0:
@@ -167,20 +154,10 @@ class Command(BaseCommand):
             "dependencies": dependencies,
             "operations": new_operations,
             "replaces": replaces,
+            "initial": True,
         })
-        if start_migration_name:
-            if squashed_name:
-                # Use the name from --squashed-name.
-                prefix, _ = start_migration.name.split('_', 1)
-                name = '%s_%s' % (prefix, squashed_name)
-            else:
-                # Generate a name.
-                name = '%s_squashed_%s' % (start_migration.name, migration.name)
-            new_migration = subclass(name, app_label)
-        else:
-            name = '0001_%s' % (squashed_name or 'squashed_%s' % migration.name)
-            new_migration = subclass(name, app_label)
-            new_migration.initial = True
+        name = '0001_%s' % (squashed_name or 'squashed_%s' % migration.name)
+        new_migration = subclass(name, app_label)
 
         # Write out the new migration file
         writer = MigrationWriter(new_migration, include_header)
@@ -202,17 +179,3 @@ class Command(BaseCommand):
                     '  as we could not safely copy their implementation.\n'
                     '  See the comment at the top of the squashed migration for details.'
                 )
-
-    def find_migration(self, loader, app_label, name):
-        try:
-            return loader.get_migration_by_prefix(app_label, name)
-        except AmbiguityError:
-            raise CommandError(
-                "More than one migration matches '%s' in app '%s'. Please be "
-                "more specific." % (name, app_label)
-            )
-        except KeyError:
-            raise CommandError(
-                "Cannot find a migration matching '%s' from app '%s'." %
-                (name, app_label)
-            )
