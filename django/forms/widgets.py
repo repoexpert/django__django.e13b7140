@@ -4,7 +4,8 @@ HTML Widget classes
 
 import copy
 import datetime
-import warnings
+import re
+from contextlib import suppress
 from collections import defaultdict
 from itertools import chain
 
@@ -37,44 +38,25 @@ __all__ = (
 MEDIA_TYPES = ('css', 'js')
 
 
-class MediaOrderConflictWarning(RuntimeWarning):
-    pass
-
-
 @html_safe
 class Media:
-    def __init__(self, media=None, css=None, js=None):
-        if media is not None:
-            css = getattr(media, 'css', {})
-            js = getattr(media, 'js', [])
+    def __init__(self, media=None, **kwargs):
+        if media:
+            media_attrs = media.__dict__
         else:
-            if css is None:
-                css = {}
-            if js is None:
-                js = []
-        self._css_lists = [css]
-        self._js_lists = [js]
+            media_attrs = kwargs
 
-    def __repr__(self):
-        return 'Media(css=%r, js=%r)' % (self._css, self._js)
+        self._css = {}
+        self._js = []
+
+        for name in MEDIA_TYPES:
+            getattr(self, 'add_' + name)(media_attrs.get(name))
 
     def __str__(self):
         return self.render()
 
-    @property
-    def _css(self):
-        css = defaultdict(list)
-        for css_list in self._css_lists:
-            for medium, sublist in css_list.items():
-                css[medium].append(sublist)
-        return {medium: self.merge(*lists) for medium, lists in css.items()}
-
-    @property
-    def _js(self):
-        return self.merge(*self._js_lists)
-
     def render(self):
-        return mark_safe('\n'.join(chain.from_iterable(getattr(self, 'render_' + name)() for name in MEDIA_TYPES)))
+        return mark_safe('\n'.join(chain(*[getattr(self, 'render_' + name)() for name in MEDIA_TYPES])))
 
     def render_js(self):
         return [
@@ -111,49 +93,24 @@ class Media:
             return Media(**{str(name): getattr(self, '_' + name)})
         raise KeyError('Unknown media type "%s"' % name)
 
-    @staticmethod
-    def merge(*lists):
-        """
-        Merge lists while trying to keep the relative order of the elements.
-        Warn if the lists have the same elements in a different relative order.
+    def add_js(self, data):
+        if data:
+            for path in data:
+                if path not in self._js:
+                    self._js.append(path)
 
-        For static assets it can be important to have them included in the DOM
-        in a certain order. In JavaScript you may not be able to reference a
-        global or in CSS you might want to override a style.
-        """
-        dependency_graph = defaultdict(set)
-        all_items = OrderedSet()
-        for list_ in filter(None, lists):
-            head = list_[0]
-            # The first items depend on nothing but have to be part of the
-            # dependency graph to be included in the result.
-            dependency_graph.setdefault(head, set())
-            for item in list_:
-                all_items.add(item)
-                # No self dependencies
-                if head != item:
-                    dependency_graph[item].add(head)
-                head = item
-        try:
-            return stable_topological_sort(all_items, dependency_graph)
-        except CyclicDependencyError:
-            warnings.warn(
-                'Detected duplicate Media files in an opposite order: {}'.format(
-                    ', '.join(repr(list_) for list_ in lists)
-                ), MediaOrderConflictWarning,
-            )
-            return list(all_items)
+    def add_css(self, data):
+        if data:
+            for medium, paths in data.items():
+                for path in paths:
+                    if not self._css.get(medium) or path not in self._css[medium]:
+                        self._css.setdefault(medium, []).append(path)
 
     def __add__(self, other):
         combined = Media()
-        combined._css_lists = self._css_lists[:]
-        combined._js_lists = self._js_lists[:]
-        for item in other._css_lists:
-            if item and item not in self._css_lists:
-                combined._css_lists.append(item)
-        for item in other._js_lists:
-            if item and item not in self._js_lists:
-                combined._js_lists.append(item)
+        for name in MEDIA_TYPES:
+            getattr(combined, 'add_' + name)(getattr(self, '_' + name, None))
+            getattr(combined, 'add_' + name)(getattr(other, '_' + name, None))
         return combined
 
 
