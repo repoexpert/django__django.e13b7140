@@ -491,86 +491,80 @@ class AlterModelTable(ModelOptionOperation):
         return 'alter_%s_table' % self.name_lower
 
 
-class AlterTogetherOptionOperation(ModelOptionOperation):
-    option_name = None
+class AlterUniqueTogether(Operation):
+    """
+    Changes the value of index_together to the target one.
+    Input value of unique_together must be a set of tuples.
+    """
 
-    def __init__(self, name, option_value):
-        if option_value:
-            option_value = set(normalize_together(option_value))
-        setattr(self, self.option_name, option_value)
-        super().__init__(name)
-
-    @cached_property
-    def option_value(self):
-        return getattr(self, self.option_name)
-
-    def deconstruct(self):
-        kwargs = {
-            'name': self.name,
-            self.option_name: self.option_value,
-        }
-        return (
-            self.__class__.__qualname__,
-            [],
-            kwargs
-        )
+    def __init__(self, name, unique_together):
+        self.name = name
+        unique_together = normalize_together(unique_together)
+        self.unique_together = set(tuple(cons) for cons in unique_together)
 
     def state_forwards(self, app_label, state):
-        model_state = state.models[app_label, self.name_lower]
-        model_state.options[self.option_name] = self.option_value
-        state.reload_model(app_label, self.name_lower, delay=True)
+        model_state = state.models[app_label, self.name.lower()]
+        model_state.options["unique_together"] = self.unique_together
 
     def database_forwards(self, app_label, schema_editor, from_state, to_state):
-        new_model = to_state.apps.get_model(app_label, self.name)
-        if self.allow_migrate_model(schema_editor.connection.alias, new_model):
-            old_model = from_state.apps.get_model(app_label, self.name)
-            alter_together = getattr(schema_editor, 'alter_%s' % self.option_name)
-            alter_together(
+        old_apps = from_state.render()
+        new_apps = to_state.render()
+        old_model = old_apps.get_model(app_label, self.name)
+        new_model = new_apps.get_model(app_label, self.name)
+        if self.allowed_to_migrate(schema_editor.connection.alias, new_model):
+            schema_editor.alter_unique_together(
                 new_model,
-                getattr(old_model._meta, self.option_name, set()),
-                getattr(new_model._meta, self.option_name, set()),
+                getattr(old_model._meta, "unique_together", set()),
+                getattr(new_model._meta, "unique_together", set()),
             )
 
     def database_backwards(self, app_label, schema_editor, from_state, to_state):
-        return self.database_forwards(app_label, schema_editor, from_state, to_state)
+        # You can't reverse this operation unless you have the old unique_together
+        raise NotImplementedError("You cannot reverse an AlterUniqueTogether operation.")
 
-    def references_field(self, model_name, name, app_label):
-        return (
-            self.references_model(model_name, app_label) and
-            (
-                not self.option_value or
-                any((name in fields) for fields in self.option_value)
-            )
-        )
+    def references_model(self, name, app_label=None):
+        return name.lower() == self.name.lower()
 
     def describe(self):
-        return "Alter %s for %s (%s constraint(s))" % (self.option_name, self.name, len(self.option_value or ''))
-
-    @property
-    def migration_name_fragment(self):
-        return 'alter_%s_%s' % (self.name_lower, self.option_name)
+        return "Alter unique_together for %s (%s constraints)" % (self.name, len(self.unique_together))
 
 
-class AlterUniqueTogether(AlterTogetherOptionOperation):
+class AlterIndexTogether(Operation):
     """
-    Change the value of unique_together to the target one.
-    Input value of unique_together must be a set of tuples.
-    """
-    option_name = 'unique_together'
-
-    def __init__(self, name, unique_together):
-        super().__init__(name, unique_together)
-
-
-class AlterIndexTogether(AlterTogetherOptionOperation):
-    """
-    Change the value of index_together to the target one.
+    Changes the value of index_together to the target one.
     Input value of index_together must be a set of tuples.
     """
-    option_name = "index_together"
 
     def __init__(self, name, index_together):
-        super().__init__(name, index_together)
+        self.name = name
+        index_together = normalize_together(index_together)
+        self.index_together = set(tuple(cons) for cons in index_together)
+
+    def state_forwards(self, app_label, state):
+        model_state = state.models[app_label, self.name.lower()]
+        model_state.options["index_together"] = self.index_together
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        old_apps = from_state.render()
+        new_apps = to_state.render()
+        old_model = old_apps.get_model(app_label, self.name)
+        new_model = new_apps.get_model(app_label, self.name)
+        if self.allowed_to_migrate(schema_editor.connection.alias, new_model):
+            schema_editor.alter_index_together(
+                new_model,
+                getattr(old_model._meta, "index_together", set()),
+                getattr(new_model._meta, "index_together", set()),
+            )
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        # You can't reverse this operation unless you have the old index_together
+        raise NotImplementedError("You cannot reverse an AlterIndexTogether operation.")
+
+    def references_model(self, name, app_label=None):
+        return name.lower() == self.name.lower()
+
+    def describe(self):
+        return "Alter index_together for %s (%s constraints)" % (self.name, len(self.index_together))
 
 
 class AlterOrderWithRespectTo(ModelOptionOperation):

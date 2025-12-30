@@ -1092,48 +1092,33 @@ class MigrationAutodetector:
             ))
         return dependencies
 
-    def _generate_altered_foo_together(self, operation):
-        option_name = operation.option_name
+    def generate_altered_unique_together(self):
         for app_label, model_name in sorted(self.kept_model_keys):
             old_model_name = self.renamed_models.get((app_label, model_name), model_name)
             old_model_state = self.from_state.models[app_label, old_model_name]
             new_model_state = self.to_state.models[app_label, model_name]
-
-            # We run the old version through the field renames to account for those
-            old_value = old_model_state.options.get(option_name)
-            old_value = {
-                tuple(
-                    self.renamed_fields.get((app_label, model_name, n), n)
-                    for n in unique
-                )
-                for unique in old_value
-            } if old_value else set()
-
-            new_value = new_model_state.options.get(option_name)
-            new_value = set(new_value) if new_value else set()
-
-            if old_value != new_value:
-                dependencies = []
-                for foo_togethers in new_value:
-                    for field_name in foo_togethers:
-                        field = self.new_apps.get_model(app_label, model_name)._meta.get_field(field_name)
-                        if field.remote_field and field.remote_field.model:
-                            dependencies.extend(self._get_dependencies_for_foreign_key(field))
-
+            if old_model_state.options.get("unique_together", None) != new_model_state.options.get("unique_together", None):
                 self.add_operation(
                     app_label,
-                    operation(
+                    operations.AlterUniqueTogether(
                         name=model_name,
-                        **{option_name: new_value}
-                    ),
-                    dependencies=dependencies,
+                        unique_together=new_model_state.options['unique_together'],
+                    )
                 )
 
-    def generate_altered_unique_together(self):
-        self._generate_altered_foo_together(operations.AlterUniqueTogether)
-
     def generate_altered_index_together(self):
-        self._generate_altered_foo_together(operations.AlterIndexTogether)
+        for app_label, model_name in sorted(self.kept_model_keys):
+            old_model_name = self.renamed_models.get((app_label, model_name), model_name)
+            old_model_state = self.from_state.models[app_label, old_model_name]
+            new_model_state = self.to_state.models[app_label, model_name]
+            if old_model_state.options.get("index_together", None) != new_model_state.options.get("index_together", None):
+                self.add_operation(
+                    app_label,
+                    operations.AlterIndexTogether(
+                        name=model_name,
+                        index_together=new_model_state.options['index_together'],
+                    )
+                )
 
     def generate_altered_db_table(self):
         models_to_check = self.kept_model_keys.union(self.kept_proxy_keys, self.kept_unmanaged_keys)
