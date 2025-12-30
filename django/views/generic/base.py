@@ -100,7 +100,7 @@ class View:
     def http_method_not_allowed(self, request, *args, **kwargs):
         logger.warning(
             'Method Not Allowed (%s): %s', request.method, request.path,
-            extra={'status_code': 405, 'request': request}
+            extra={'status_code': 405, 'request': self.request}
         )
         return HttpResponseNotAllowed(self._allowed_methods())
 
@@ -194,8 +194,8 @@ class RedirectView(View):
                 return HttpResponseRedirect(url)
         else:
             logger.warning(
-                'Gone: %s', request.path,
-                extra={'status_code': 410, 'request': request}
+                'Gone: %s', self.request.path,
+                extra={'status_code': 410, 'request': self.request}
             )
             return HttpResponseGone()
 
