@@ -114,7 +114,7 @@ def apply_limit_choices_to_to_formfield(formfield):
 def fields_for_model(model, fields=None, exclude=None, widgets=None,
                      formfield_callback=None, localized_fields=None,
                      labels=None, help_texts=None, error_messages=None,
-                     field_classes=None, *, apply_limit_choices_to=True):
+                     *, apply_limit_choices_to=True):
     """
     Return a dictionary containing form fields for the given model.
 
@@ -127,9 +127,6 @@ def fields_for_model(model, fields=None, exclude=None, widgets=None,
 
     ``widgets`` is a dictionary of model field names mapped to a widget.
 
-    ``formfield_callback`` is a callable that takes a model field and returns
-    a form field.
-
     ``localized_fields`` is a list of names of fields which should be localized.
 
     ``labels`` is a dictionary of model field names mapped to a label.
@@ -139,8 +136,8 @@ def fields_for_model(model, fields=None, exclude=None, widgets=None,
     ``error_messages`` is a dictionary of model field names mapped to a
     dictionary of error messages.
 
-    ``field_classes`` is a dictionary of model field names mapped to a form
-    field class.
+    ``formfield_callback`` is a callable that takes a model field and returns
+    a form field.
 
     ``apply_limit_choices_to`` is a boolean indicating if limit_choices_to
     should be applied to a field's queryset.
@@ -176,8 +173,6 @@ def fields_for_model(model, fields=None, exclude=None, widgets=None,
             kwargs['help_text'] = help_texts[f.name]
         if error_messages and f.name in error_messages:
             kwargs['error_messages'] = error_messages[f.name]
-        if field_classes and f.name in field_classes:
-            kwargs['form_class'] = field_classes[f.name]
 
         if formfield_callback is None:
             formfield = f.formfield(**kwargs)
@@ -210,7 +205,6 @@ class ModelFormOptions:
         self.labels = getattr(options, 'labels', None)
         self.help_texts = getattr(options, 'help_texts', None)
         self.error_messages = getattr(options, 'error_messages', None)
-        self.field_classes = getattr(options, 'field_classes', None)
 
 
 class ModelFormMetaclass(DeclarativeFieldsMetaclass):
@@ -261,7 +255,7 @@ class ModelFormMetaclass(DeclarativeFieldsMetaclass):
             fields = fields_for_model(
                 opts.model, opts.fields, opts.exclude, opts.widgets,
                 formfield_callback, opts.localized_fields, opts.labels,
-                opts.help_texts, opts.error_messages, opts.field_classes,
+                opts.help_texts, opts.error_messages,
                 # limit_choices_to will be applied during ModelForm.__init__().
                 apply_limit_choices_to=False,
             )
@@ -482,8 +476,7 @@ class ModelForm(BaseModelForm, metaclass=ModelFormMetaclass):
 
 def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
                       formfield_callback=None, widgets=None, localized_fields=None,
-                      labels=None, help_texts=None, error_messages=None,
-                      field_classes=None):
+                      labels=None, help_texts=None, error_messages=None):
     """
     Return a ModelForm containing form fields for the given model. You can
     optionally pass a `form` argument to use as a starting point for
@@ -510,9 +503,6 @@ def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
 
     ``error_messages`` is a dictionary of model field names mapped to a
     dictionary of error messages.
-
-    ``field_classes`` is a dictionary of model field names mapped to a form
-    field class.
     """
     # Create the inner Meta class. FIXME: ideally, we should be able to
     # construct a ModelForm without creating and passing in a temporary
@@ -534,8 +524,6 @@ def modelform_factory(model, form=ModelForm, fields=None, exclude=None,
         attrs['help_texts'] = help_texts
     if error_messages is not None:
         attrs['error_messages'] = error_messages
-    if field_classes is not None:
-        attrs['field_classes'] = field_classes
 
     # If parent form class already has an inner Meta, the Meta we're
     # creating needs to inherit from the parent's inner meta.
@@ -870,7 +858,7 @@ def modelformset_factory(model, form=ModelForm, formfield_callback=None,
                          can_order=False, max_num=None, fields=None, exclude=None,
                          widgets=None, validate_max=False, localized_fields=None,
                          labels=None, help_texts=None, error_messages=None,
-                         min_num=None, validate_min=False, field_classes=None,
+                         min_num=None, validate_min=False,
                          absolute_max=None, can_delete_extra=True):
     """Return a FormSet class for the given Django model class."""
     meta = getattr(form, 'Meta', None)
@@ -885,7 +873,7 @@ def modelformset_factory(model, form=ModelForm, formfield_callback=None,
                              formfield_callback=formfield_callback,
                              widgets=widgets, localized_fields=localized_fields,
                              labels=labels, help_texts=help_texts,
-                             error_messages=error_messages, field_classes=field_classes)
+                             error_messages=error_messages)
     FormSet = formset_factory(form, formset, extra=extra, min_num=min_num, max_num=max_num,
                               can_order=can_order, can_delete=can_delete,
                               validate_min=validate_min, validate_max=validate_max,
@@ -1058,7 +1046,7 @@ def inlineformset_factory(parent_model, model, form=ModelForm,
                           can_delete=True, max_num=None, formfield_callback=None,
                           widgets=None, validate_max=False, localized_fields=None,
                           labels=None, help_texts=None, error_messages=None,
-                          min_num=None, validate_min=False, field_classes=None,
+                          min_num=None, validate_min=False,
                           absolute_max=None, can_delete_extra=True):
     """
     Return an ``InlineFormSet`` for the given kwargs.
@@ -1088,7 +1076,6 @@ def inlineformset_factory(parent_model, model, form=ModelForm,
         'labels': labels,
         'help_texts': help_texts,
         'error_messages': error_messages,
-        'field_classes': field_classes,
         'absolute_max': absolute_max,
         'can_delete_extra': can_delete_extra,
     }
