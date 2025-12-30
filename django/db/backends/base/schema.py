@@ -273,16 +273,8 @@ class BaseDatabaseSchemaEditor:
             'requires_literal_defaults must provide a prepare_default() method'
         )
 
-    def _column_default_sql(self, field):
-        """
-        Return the SQL to use in a DEFAULT clause. The resulting string should
-        contain a '%s' placeholder for a default value.
-        """
-        return '%s'
-
-    @staticmethod
-    def _effective_default(field):
-        # This method allows testing its logic without a connection.
+    def effective_default(self, field):
+        """Return a field's effective database default value."""
         if field.has_default():
             default = field.get_default()
         elif not field.null and field.blank and field.empty_strings_allowed:
@@ -294,18 +286,18 @@ class BaseDatabaseSchemaEditor:
             default = datetime.now()
             internal_type = field.get_internal_type()
             if internal_type == 'DateField':
-                default = default.date()
+                default = default.date
             elif internal_type == 'TimeField':
-                default = default.time()
+                default = default.time
             elif internal_type == 'DateTimeField':
-                default = timezone.now()
+                default = timezone.now
         else:
             default = None
-        return default
-
-    def effective_default(self, field):
-        """Return a field's effective database default value."""
-        return field.get_db_prep_save(self._effective_default(field), self.connection)
+        # If it's a callable, call it
+        if callable(default):
+            default = default()
+        # Convert the value so it can be sent to the database.
+        return field.get_db_prep_save(default, self.connection)
 
     def quote_value(self, value):
         """
