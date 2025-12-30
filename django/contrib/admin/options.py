@@ -1609,8 +1609,7 @@ class ModelAdmin(BaseModelAdmin):
         adminForm = helpers.AdminForm(
             form,
             list(fieldsets),
-            # Clear prepopulated fields on a view-only form to avoid a crash.
-            self.get_prepopulated_fields(request, obj) if add or self.has_change_permission(request, obj) else {},
+            self.get_prepopulated_fields(request, obj),
             readonly_fields,
             model_admin=self)
         media = self.media + adminForm.media
