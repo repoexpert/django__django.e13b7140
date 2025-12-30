@@ -230,20 +230,6 @@ class ModelFormMetaclass(DeclarativeFieldsMetaclass):
 
         opts = new_class._meta = ModelFormOptions(getattr(new_class, 'Meta', None))
 
-        # We check if a string was passed to `fields` or `exclude`,
-        # which is likely to be a mistake where the user typed ('foo') instead
-        # of ('foo',)
-        for opt in ['fields', 'exclude', 'localized_fields']:
-            value = getattr(opts, opt)
-            if isinstance(value, str) and value != ALL_FIELDS:
-                msg = ("%(model)s.Meta.%(opt)s cannot be a string. "
-                       "Did you mean to type: ('%(value)s',)?" % {
-                           'model': new_class.__name__,
-                           'opt': opt,
-                           'value': value,
-                       })
-                raise TypeError(msg)
-
         if opts.model:
             # If a model is defined, extract form fields from it.
             if opts.fields is None and opts.exclude is None:
