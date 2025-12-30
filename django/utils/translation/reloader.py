@@ -19,7 +19,8 @@ def watch_for_translation_changes(sender, **kwargs):
         )
         directories.extend(Path(p) for p in settings.LOCALE_PATHS)
         for path in directories:
-            sender.watch_dir(path, '**/*.mo')
+            absolute_path = path.absolute()
+            sender.watch_dir(absolute_path, '**/*.mo')
 
 
 def translation_file_changed(sender, file_path, **kwargs):
