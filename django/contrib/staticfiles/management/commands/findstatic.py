@@ -20,7 +20,7 @@ class Command(LabelCommand):
         result = finders.find(path, all=options['all'])
         if verbosity >= 2:
             searched_locations = (
-                "\nLooking in the following locations:\n  %s" %
+                "Looking in the following locations:\n  %s" %
                 "\n  ".join([str(loc) for loc in finders.searched_locations])
             )
         else:
@@ -31,7 +31,7 @@ class Command(LabelCommand):
             result = (os.path.realpath(path) for path in result)
             if verbosity >= 1:
                 file_list = '\n  '.join(result)
-                return ("Found '%s' here:\n  %s%s" %
+                return ("Found '%s' here:\n  %s\n%s" %
                         (path, file_list, searched_locations))
             else:
                 return '\n'.join(result)
