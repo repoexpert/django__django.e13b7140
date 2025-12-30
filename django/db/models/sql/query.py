@@ -1865,9 +1865,6 @@ class Query(BaseExpression):
     def is_sliced(self):
         return self.low_mark != 0 or self.high_mark is not None
 
-    def has_limit_one(self):
-        return self.high_mark is not None and (self.high_mark - self.low_mark) == 1
-
     def can_filter(self):
         """
         Return True if adding filters to this instance is still possible.
