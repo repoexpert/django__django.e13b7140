@@ -198,7 +198,7 @@ def items_for_result(cl, result, form):
         row_classes = ['field-%s' % _coerce_field_name(field_name, field_index)]
         try:
             f, attr, value = lookup_field(field_name, result, cl.model_admin)
-        except ObjectDoesNotExist:
+        except (AttributeError, ObjectDoesNotExist):
             result_repr = empty_value_display
         else:
             empty_value_display = getattr(attr, 'empty_value_display', empty_value_display)
