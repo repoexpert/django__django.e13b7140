@@ -405,7 +405,7 @@ def display_for_field(value, field, empty_value_display):
         except TypeError:
             return display_for_value(value, empty_value_display)
     else:
-        return display_for_value(value, empty_value_display)
+        return smart_text(value)
 
 
 def display_for_value(value, empty_value_display, boolean=False):
@@ -421,12 +421,10 @@ def display_for_value(value, empty_value_display, boolean=False):
         return formats.localize(timezone.template_localtime(value))
     elif isinstance(value, (datetime.date, datetime.time)):
         return formats.localize(value)
-    elif isinstance(value, (int, decimal.Decimal, float)):
+    elif isinstance(value, six.integer_types + (decimal.Decimal, float)):
         return formats.number_format(value)
-    elif isinstance(value, (list, tuple)):
-        return ', '.join(str(v) for v in value)
     else:
-        return str(value)
+        return smart_text(value)
 
 
 class NotRelationField(Exception):
