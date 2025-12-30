@@ -314,6 +314,7 @@ class DatabaseWrapper(BaseDatabaseWrapper):
                     conn = self.__class__(
                         {**self.settings_dict, 'NAME': connection.settings_dict['NAME']},
                         alias=self.alias,
+                        allow_thread_sharing=False,
                     )
                     try:
                         with conn.cursor() as cursor:
