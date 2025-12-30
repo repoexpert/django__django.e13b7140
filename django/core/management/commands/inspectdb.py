@@ -95,11 +95,11 @@ class Command(BaseCommand):
                 known_models.append(table2model(table_name))
                 used_column_names = []  # Holds column names used in the table so far
                 column_to_field_name = {}  # Maps column names to names of model fields
-                for row in table_description:
+                for i, row in enumerate(connection.introspection.get_table_description(cursor, table_name)):
                     comment_notes = []  # Holds Field notes, to be displayed in a Python comment.
-                    extra_params = {}  # Holds Field parameters such as 'db_column'.
-                    column_name = row.name
-                    is_relation = column_name in relations
+                    extra_params = OrderedDict()  # Holds Field parameters such as 'db_column'.
+                    column_name = row[0]
+                    is_relation = i in relations
 
                     att_name, params, notes = self.normalize_col_name(
                         column_name, used_column_names, is_relation)
@@ -120,14 +120,11 @@ class Command(BaseCommand):
                             rel_type = 'OneToOneField'
                         else:
                             rel_type = 'ForeignKey'
-                        rel_to = (
-                            "self" if relations[column_name][1] == table_name
-                            else table2model(relations[column_name][1])
-                        )
+                        rel_to = "self" if relations[i][1] == table_name else table2model(relations[i][1])
                         if rel_to in known_models:
-                            field_type = '%s(%s' % (rel_type, rel_to)
+                            field_type = 'ForeignKey(%s' % rel_to
                         else:
-                            field_type = "%s('%s'" % (rel_type, rel_to)
+                            field_type = "ForeignKey('%s'" % rel_to
                     else:
                         # Calling `get_field_type` to get the field type string and any
                         # additional parameters and notes.
