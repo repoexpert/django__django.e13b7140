@@ -676,7 +676,7 @@ class Select(ChoiceWidget):
     template_name = 'django/forms/widgets/select.html'
     option_template_name = 'django/forms/widgets/select_option.html'
     add_id_index = False
-    checked_attribute = {'selected': True}
+    checked_attribute = {'selected': 'selected'}
     option_inherits_attrs = False
 
     def get_context(self, name, value, attrs):
