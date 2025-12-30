@@ -1575,7 +1575,7 @@ class Prefetch:
         if queryset is not None and (
             isinstance(queryset, RawQuerySet) or (
                 hasattr(queryset, '_iterable_class') and
-                not issubclass(queryset._iterable_class, ModelIterable)
+                queryset._iterable_class is not ModelIterable
             )
         ):
             raise ValueError(
