@@ -19,12 +19,6 @@ else:
     docutils_is_available = True
 
 
-def get_view_name(view_func):
-    mod_name = view_func.__module__
-    view_name = getattr(view_func, '__qualname__', view_func.__class__.__name__)
-    return mod_name + '.' + view_name
-
-
 def parse_docstring(docstring):
     """
     Parse out the parts of a docstring.  Return (title, body, metadata).
