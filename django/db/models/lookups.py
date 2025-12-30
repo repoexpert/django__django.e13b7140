@@ -1,6 +1,5 @@
 import itertools
 import math
-import warnings
 from copy import copy
 
 from django.core.exceptions import EmptyResultSet

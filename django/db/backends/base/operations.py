@@ -227,6 +227,14 @@ class BaseDatabaseOperations:
             ('OFFSET %d' % offset) if offset else None,
         ) if sql)
 
+    def fulltext_search_sql(self, field_name):
+        """
+        Return the SQL clause to use for a full-text search of the given
+        field_name. Note that the resulting string should contain a '%s'
+        placeholder for the value being searched against.
+        """
+        raise NotImplementedError('Full-text search is not implemented for this database backend')
+
     def last_executed_query(self, cursor, sql, params):
         """
         Return a string of the query last executed by the given cursor, with
