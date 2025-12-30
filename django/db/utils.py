@@ -188,15 +188,8 @@ class ConnectionHandler(BaseConnectionHandler):
             raise self.exception_class(f"The connection '{alias}' doesn't exist.")
 
         test_settings = conn.setdefault('TEST', {})
-        default_test_settings = [
-            ('CHARSET', None),
-            ('COLLATION', None),
-            ('MIGRATE', True),
-            ('MIRROR', None),
-            ('NAME', None),
-        ]
-        for key, value in default_test_settings:
-            test_settings.setdefault(key, value)
+        for key in ['CHARSET', 'COLLATION', 'NAME', 'MIRROR']:
+            test_settings.setdefault(key, None)
 
     def create_connection(self, alias):
         self.ensure_defaults(alias)
