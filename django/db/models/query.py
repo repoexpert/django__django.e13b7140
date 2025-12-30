@@ -374,12 +374,7 @@ class QuerySet:
             raise NotImplementedError("aggregate() + distinct(fields) not implemented.")
         self._validate_values_are_expressions((*args, *kwargs.values()), method_name='aggregate')
         for arg in args:
-            # The default_alias property raises TypeError if default_alias
-            # can't be set automatically or AttributeError if it isn't an
-            # attribute.
-            try:
-                arg.default_alias
-            except (AttributeError, TypeError):
+            if not hasattr(arg, 'default_alias'):
                 raise TypeError("Complex aggregates require an alias")
             kwargs[arg.default_alias] = arg
 
