@@ -2,7 +2,7 @@
 Helper functions for creating Form classes from Django models
 and database field objects.
 """
-import warnings
+
 from itertools import chain
 
 from django.core.exceptions import (
@@ -15,7 +15,6 @@ from django.forms.utils import ErrorList
 from django.forms.widgets import (
     HiddenInput, MultipleHiddenInput, RadioSelect, SelectMultiple,
 )
-from django.utils.deprecation import RemovedInDjango40Warning
 from django.utils.text import capfirst, get_text_list
 from django.utils.translation import gettext, gettext_lazy as _
 
@@ -1305,7 +1304,7 @@ class ModelMultipleChoiceField(ModelChoiceField):
     widget = SelectMultiple
     hidden_widget = MultipleHiddenInput
     default_error_messages = {
-        'invalid_list': _('Enter a list of values.'),
+        'list': _('Enter a list of values.'),
         'invalid_choice': _('Select a valid choice. %(value)s is not one of the'
                             ' available choices.'),
         'invalid_pk_value': _('“%(pk)s” is not a valid value.')
@@ -1313,13 +1312,6 @@ class ModelMultipleChoiceField(ModelChoiceField):
 
     def __init__(self, queryset, **kwargs):
         super().__init__(queryset, empty_label=None, **kwargs)
-        if self.error_messages.get('list') is not None:
-            warnings.warn(
-                "The 'list' error message key is deprecated in favor of "
-                "'invalid_list'.",
-                RemovedInDjango40Warning, stacklevel=2,
-            )
-            self.error_messages['invalid_list'] = self.error_messages['list']
 
     def to_python(self, value):
         if not value:
@@ -1333,10 +1325,7 @@ class ModelMultipleChoiceField(ModelChoiceField):
         elif not self.required and not value:
             return self.queryset.none()
         if not isinstance(value, (list, tuple)):
-            raise ValidationError(
-                self.error_messages['invalid_list'],
-                code='invalid_list',
-            )
+            raise ValidationError(self.error_messages['list'], code='list')
         qs = self._check_values(value)
         # Since this overrides the inherited ModelChoiceField.clean
         # we run custom validators here
@@ -1357,8 +1346,8 @@ class ModelMultipleChoiceField(ModelChoiceField):
         except TypeError:
             # list of lists isn't hashable, for example
             raise ValidationError(
-                self.error_messages['invalid_list'],
-                code='invalid_list',
+                self.error_messages['list'],
+                code='list',
             )
         for pk in value:
             try:
