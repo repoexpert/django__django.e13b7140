@@ -47,20 +47,9 @@ class Command(BaseCommand):
         connection = connections[db]
 
         if options['format'] == "plan":
-            return self.show_plan(connection, options['app_label'])
+            return self.show_plan(connection)
         else:
             return self.show_list(connection, options['app_label'])
-
-    def _validate_app_names(self, loader, app_names):
-        has_bad_names = False
-        for app_name in app_names:
-            try:
-                apps.get_app_config(app_name)
-            except LookupError as err:
-                self.stderr.write(str(err))
-                has_bad_names = True
-        if has_bad_names:
-            sys.exit(2)
 
     def show_list(self, connection, app_names=None):
         """
@@ -72,7 +61,12 @@ class Command(BaseCommand):
         graph = loader.graph
         # If we were passed a list of apps, validate it
         if app_names:
-            self._validate_app_names(loader, app_names)
+            invalid_apps = []
+            for app_name in app_names:
+                if app_name not in loader.migrated_apps:
+                    invalid_apps.append(app_name)
+            if invalid_apps:
+                raise CommandError("No migrations present for: %s" % (", ".join(invalid_apps)))
         # Otherwise, show all apps in alphabetic order
         else:
             app_names = sorted(loader.migrated_apps)
@@ -102,19 +96,14 @@ class Command(BaseCommand):
             if not shown:
                 self.stdout.write(" (no migrations)", self.style.ERROR)
 
-    def show_plan(self, connection, app_names=None):
+    def show_plan(self, connection):
         """
-        Show all known migrations (or only those of the specified app_names)
-        in the order they will be applied.
+        Shows all known migrations in the order they will be applied
         """
         # Load migrations from disk/DB
         loader = MigrationLoader(connection)
         graph = loader.graph
-        if app_names:
-            self._validate_app_names(loader, app_names)
-            targets = [key for key in graph.leaf_nodes() if key[0] in app_names]
-        else:
-            targets = graph.leaf_nodes()
+        targets = graph.leaf_nodes()
         plan = []
         seen = set()
 
