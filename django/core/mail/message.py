@@ -22,14 +22,10 @@ from django.utils.encoding import force_str, punycode
 # some spam filters.
 utf8_charset = Charset.Charset('utf-8')
 utf8_charset.body_encoding = None  # Python defaults to BASE64
-utf8_charset_qp = Charset.Charset('utf-8')
-utf8_charset_qp.body_encoding = Charset.QP
 
 # Default MIME type to use on attachments (if it is not explicitly given
 # and cannot be guessed).
 DEFAULT_ATTACHMENT_MIME_TYPE = 'application/octet-stream'
-
-RFC5322_EMAIL_LINE_LENGTH_LIMIT = 998
 
 
 class BadHeaderError(ValueError):
@@ -156,7 +152,20 @@ class SafeMIMEText(MIMEMixin, MIMEText):
 
     def __init__(self, _text, _subtype='plain', _charset=None):
         self.encoding = _charset
-        MIMEText.__init__(self, _text, _subtype=_subtype, _charset=_charset)
+        if _charset == 'utf-8':
+            # Create a Charset instance and override the default 'base64'
+            # body_encoding to prevent some spam filters from rating the
+            # message as more likely to be spam.
+            # We do it manually and trigger re-encoding of the payload.
+            MIMEText.__init__(self, _text, _subtype, None)
+            del self['Content-Transfer-Encoding']
+            self.set_payload(_text, utf8_charset)
+            self.replace_header('Content-Type', 'text/%s; charset="%s"' % (_subtype, _charset))
+        elif _charset is None:
+            # the default value of '_charset' is 'us-ascii' on Python 2
+            MIMEText.__init__(self, _text, _subtype, _charset)
+        else:
+            MIMEText.__init__(self, _text, _subtype, _charset)
 
     def __setitem__(self, name, val):
         name, val = forbid_multi_line_headers(name, val, self.encoding)
@@ -164,13 +173,7 @@ class SafeMIMEText(MIMEMixin, MIMEText):
 
     def set_payload(self, payload, charset=None):
         if charset == 'utf-8' and not isinstance(charset, Charset.Charset):
-            has_long_lines = any(
-                len(line.encode()) > RFC5322_EMAIL_LINE_LENGTH_LIMIT
-                for line in payload.splitlines()
-            )
-            # Quoted-Printable encoding has the side effect of shortening long
-            # lines, if any (#22561).
-            charset = utf8_charset_qp if has_long_lines else utf8_charset
+            charset = utf8_charset
         MIMEText.set_payload(self, payload, charset=charset)
 
 
