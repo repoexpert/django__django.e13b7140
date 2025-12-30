@@ -152,37 +152,25 @@ def template_localtime(value, use_tz=None):
 
 # Utilities
 
-def localtime(value=None, timezone=None):
+def localtime(value, timezone=None):
     """
-    Convert an aware datetime.datetime to local time.
-
-    Only aware datetimes are allowed. When value is omitted, it defaults to
-    now().
+    Converts an aware datetime.datetime to local time.
 
     Local time is defined by the current time zone, unless another time zone
     is specified.
     """
-    if value is None:
-        value = now()
     if timezone is None:
         timezone = get_current_timezone()
-    # Emulate the behavior of astimezone() on Python < 3.6.
-    if is_naive(value):
-        raise ValueError("localtime() cannot be applied to a naive datetime")
-    return value.astimezone(timezone)
-
-
-def localdate(value=None, timezone=None):
-    """
-    Convert an aware datetime to local time and return the value's date.
-
-    Only aware datetimes are allowed. When value is omitted, it defaults to
-    now().
-
-    Local time is defined by the current time zone, unless another time zone is
-    specified.
-    """
-    return localtime(value, timezone).date()
+    # If `value` is naive, astimezone() will raise a ValueError,
+    # so we don't need to perform a check for naive datetimes.
+    value = value.astimezone(timezone)
+    if settings.USE_TZ:
+        # When USE_TZ is on, `value` is aware and has a tzinfo.
+        # We need to remove the tzinfo, make it naive, and then
+        # localize it to the current time zone.
+        # This is somewhat wrong, but it's the behavior people expect.
+        return make_naive(value, get_current_timezone())
+    return value
 
 
 def now():

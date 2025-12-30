@@ -722,8 +722,10 @@ def _get_next_prev(generic_view, date, is_previous, period):
 
 
 def timezone_today():
-    """Return the current date in the current time zone."""
+    """
+    Return the current date in the current time zone.
+    """
     if settings.USE_TZ:
-        return timezone.localdate()
+        return timezone.localtime(timezone.now()).date()
     else:
         return datetime.date.today()
