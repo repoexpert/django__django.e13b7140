@@ -1,4 +1,4 @@
-from urllib.parse import quote, urljoin
+from urllib.parse import unquote, urljoin
 
 from django import template
 from django.apps import apps
@@ -103,7 +103,7 @@ class StaticNode(template.Node):
         return self.handle_simple(path)
 
     def render(self, context):
-        url = self.url(context)
+        url = unquote(self.url(context))
         if context.autoescape:
             url = conditional_escape(url)
         if self.varname is None:
@@ -117,7 +117,7 @@ class StaticNode(template.Node):
             from django.contrib.staticfiles.storage import staticfiles_storage
             return staticfiles_storage.url(path)
         else:
-            return urljoin(PrefixNode.handle_simple("STATIC_URL"), quote(path))
+            return urljoin(PrefixNode.handle_simple("STATIC_URL"), path)
 
     @classmethod
     def handle_token(cls, parser, token):
