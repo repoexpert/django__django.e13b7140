@@ -82,110 +82,119 @@ class Command(BaseCommand):
         username = options[self.UserModel.USERNAME_FIELD]
         database = options['database']
         user_data = {}
-        verbose_field_name = self.username_field.verbose_name
-        try:
-            self.UserModel._meta.get_field(PASSWORD_FIELD)
-        except exceptions.FieldDoesNotExist:
-            pass
-        else:
-            # If not provided, create the user with an unusable password.
-            user_data[PASSWORD_FIELD] = None
-        try:
-            if options['interactive']:
-                # Same as user_data but without many to many fields and with
-                # foreign keys as fake model instances instead of raw IDs.
-                fake_user_data = {}
-                if hasattr(self.stdin, 'isatty') and not self.stdin.isatty():
-                    raise NotRunningInTTYException
-                default_username = get_default_username(database=database)
-                if username:
-                    error_msg = self._validate_username(username, verbose_field_name, database)
-                    if error_msg:
-                        self.stderr.write(error_msg)
-                        username = None
-                elif username == '':
-                    raise CommandError('%s cannot be blank.' % capfirst(verbose_field_name))
-                # Prompt for username.
-                while username is None:
-                    message = self._get_input_message(self.username_field, default_username)
-                    username = self.get_input_data(self.username_field, message, default_username)
-                    if username:
-                        error_msg = self._validate_username(username, verbose_field_name, database)
-                        if error_msg:
-                            self.stderr.write(error_msg)
-                            username = None
-                            continue
-                user_data[self.UserModel.USERNAME_FIELD] = username
-                fake_user_data[self.UserModel.USERNAME_FIELD] = (
-                    self.username_field.remote_field.model(username)
-                    if self.username_field.remote_field else username
-                )
-                # Prompt for required fields.
-                for field_name in self.UserModel.REQUIRED_FIELDS:
+        # Same as user_data but with foreign keys as fake model instances
+        # instead of raw IDs.
+        fake_user_data = {}
+
+        # Do quick and dirty validation if --noinput
+        if not options['interactive']:
+            if not username:
+                raise CommandError("You must use --%s with --noinput." % self.UserModel.USERNAME_FIELD)
+            user_data[self.UserModel.USERNAME_FIELD] = username
+            for field_name in self.UserModel.REQUIRED_FIELDS:
+                if options[field_name]:
                     field = self.UserModel._meta.get_field(field_name)
-                    user_data[field_name] = options[field_name]
-                    while user_data[field_name] is None:
-                        message = self._get_input_message(field)
-                        input_value = self.get_input_data(field, message)
-                        user_data[field_name] = input_value
-                        if field.many_to_many and input_value:
-                            if not input_value.strip():
-                                user_data[field_name] = None
-                                self.stderr.write('Error: This field cannot be blank.')
-                                continue
-                            user_data[field_name] = [pk.strip() for pk in input_value.split(',')]
-                        if not field.many_to_many:
-                            fake_user_data[field_name] = input_value
-
-                        # Wrap any foreign keys in fake model instances
-                        if field.many_to_one:
-                            fake_user_data[field_name] = field.remote_field.model(input_value)
-
-                # Prompt for a password if the model has one.
-                while PASSWORD_FIELD in user_data and user_data[PASSWORD_FIELD] is None:
-                    password = getpass.getpass()
-                    password2 = getpass.getpass('Password (again): ')
-                    if password != password2:
-                        self.stderr.write("Error: Your passwords didn't match.")
-                        # Don't validate passwords that don't match.
-                        continue
-                    if password.strip() == '':
-                        self.stderr.write("Error: Blank passwords aren't allowed.")
-                        # Don't validate blank passwords.
-                        continue
-                    try:
-                        validate_password(password2, self.UserModel(**fake_user_data))
-                    except exceptions.ValidationError as err:
-                        self.stderr.write('\n'.join(err.messages))
-                        response = input('Bypass password validation and create user anyway? [y/N]: ')
-                        if response.lower() != 'y':
-                            continue
-                    user_data[PASSWORD_FIELD] = password
-            else:
-                # Non-interactive mode.
-                # Use password from environment variable, if provided.
-                if PASSWORD_FIELD in user_data and 'DJANGO_SUPERUSER_PASSWORD' in os.environ:
-                    user_data[PASSWORD_FIELD] = os.environ['DJANGO_SUPERUSER_PASSWORD']
-                # Use username from environment variable, if not provided in
-                # options.
-                if username is None:
-                    username = os.environ.get('DJANGO_SUPERUSER_' + self.UserModel.USERNAME_FIELD.upper())
-                if username is None:
-                    raise CommandError('You must use --%s with --noinput.' % self.UserModel.USERNAME_FIELD)
+                    user_data[field_name] = field.clean(options[field_name], None)
                 else:
-                    error_msg = self._validate_username(username, verbose_field_name, database)
-                    if error_msg:
-                        raise CommandError(error_msg)
+                    raise CommandError("You must use --%s with --noinput." % field_name)
+        else:
+            # If not provided, create the user with an unusable password
+            user_data[PASSWORD_FIELD] = None
+            try:
+                # Try to determine the current system user's username to use as a default.
+                default_username = get_default_username()
+            except Exception:
+                # This will fail if the current user does not have a password entry.
+                default_username = ''
 
-                user_data[self.UserModel.USERNAME_FIELD] = username
-                for field_name in self.UserModel.REQUIRED_FIELDS:
-                    env_var = 'DJANGO_SUPERUSER_' + field_name.upper()
-                    value = options[field_name] or os.environ.get(env_var)
-                    if not value:
-                        raise CommandError('You must use --%s with --noinput.' % field_name)
-                    field = self.UserModel._meta.get_field(field_name)
-                    user_data[field_name] = field.clean(value, None)
+            # Determine whether the default username is taken, so we don't display
+            # it as an option.
+            if default_username:
+                try:
+                    self.UserModel._default_manager.db_manager(database).get_by_natural_key(default_username)
+                except self.UserModel.DoesNotExist:
+                    pass
+                else:
+                    default_username = ''
 
+            # Prompt for username
+            if username is not None:
+                username = username.strip()
+                if not username:
+                    self.stderr.write("Error: Blank usernames are not allowed.")
+                    username = None
+                else:
+                    try:
+                        self.UserModel._default_manager.db_manager(database).get_by_natural_key(username)
+                    except self.UserModel.DoesNotExist:
+                        pass
+                    else:
+                        self.stderr.write("Error: That username is already taken.")
+                        username = None
+
+            if hasattr(self.stdin, 'isatty') and not self.stdin.isatty():
+                raise NotRunningInTTYException("Not running in a TTY")
+
+            # Get a username
+            verbose_field_name = self.username_field.verbose_name
+            while username is None:
+                input_msg = capfirst(verbose_field_name)
+                if default_username:
+                    input_msg += " (leave blank to use '%s')" % default_username
+                input_msg += ': '
+                username = input(input_msg)
+                if default_username and username == '':
+                    username = default_username
+                if not username:
+                    continue
+                username = username.strip()
+                if not username:
+                    self.stderr.write("Error: Blank usernames are not allowed.")
+                    username = None
+                    continue
+                try:
+                    self.UserModel._default_manager.db_manager(database).get_by_natural_key(username)
+                except self.UserModel.DoesNotExist:
+                    pass
+                else:
+                    self.stderr.write("Error: That %s is already taken." % verbose_field_name)
+                    username = None
+
+            for field_name in self.UserModel.REQUIRED_FIELDS:
+                field = self.UserModel._meta.get_field(field_name)
+                user_data[field_name] = options[field_name]
+                while user_data[field_name] is None:
+                    message = capfirst(field.verbose_name) + ': '
+                    input_value = input(message)
+                    user_data[field_name] = input_value
+                    try:
+                        field.clean(user_data[field_name], None)
+                    except exceptions.ValidationError as e:
+                        self.stderr.write("Error: %s" % '; '.join(e.messages))
+                        user_data[field_name] = None
+                        continue
+            user_data[self.UserModel.USERNAME_FIELD] = username
+
+            # Prompt for a password if the model has one
+            while PASSWORD_FIELD in user_data and user_data[PASSWORD_FIELD] is None:
+                password = getpass.getpass()
+                password2 = getpass.getpass('Password (again): ')
+                if password != password2:
+                    self.stderr.write("Error: Your passwords didn't match.")
+                    continue
+                if password.strip() == '':
+                    self.stderr.write("Error: Blank passwords aren't allowed.")
+                    continue
+                try:
+                    validate_password(password2)
+                except exceptions.ValidationError as err:
+                    self.stderr.write('\n'.join(err.messages))
+                    response = input('Bypass password validation and create user anyway? [y/N]: ')
+                    if response.lower() != 'y':
+                        continue
+                user_data[PASSWORD_FIELD] = password
+
+        try:
             self.UserModel._default_manager.db_manager(database).create_superuser(**user_data)
             if options['verbosity'] >= 1:
                 self.stdout.write("Superuser created successfully.")
