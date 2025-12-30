@@ -433,7 +433,7 @@ class BaseForm:
             if not field.show_hidden_initial:
                 # Use the BoundField's initial as this is the value passed to
                 # the widget.
-                initial_value = self[name].initial
+                initial_value = self.initial.get(name, field.initial)
             else:
                 initial_prefixed_name = self.add_initial_prefix(name)
                 hidden_widget = field.hidden_widget()
