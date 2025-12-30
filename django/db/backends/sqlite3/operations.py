@@ -277,8 +277,6 @@ class DatabaseOperations(BaseDatabaseOperations):
             converters.append(self.get_decimalfield_converter(expression))
         elif internal_type == 'UUIDField':
             converters.append(self.convert_uuidfield_value)
-        elif internal_type in ('NullBooleanField', 'BooleanField'):
-            converters.append(self.convert_booleanfield_value)
         return converters
 
     def convert_datetimefield_value(self, value, expression, connection):
@@ -321,9 +319,6 @@ class DatabaseOperations(BaseDatabaseOperations):
         if value is not None:
             value = uuid.UUID(value)
         return value
-
-    def convert_booleanfield_value(self, value, expression, connection):
-        return bool(value) if value in (1, 0) else value
 
     def bulk_insert_sql(self, fields, placeholder_rows):
         return " UNION ALL ".join(
