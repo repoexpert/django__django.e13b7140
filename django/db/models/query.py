@@ -703,17 +703,7 @@ class QuerySet:
             if not id_list:
                 return {}
             filter_key = '{}__in'.format(field_name)
-            batch_size = connections[self.db].features.max_query_params
-            id_list = tuple(id_list)
-            # If the database has a limit on the number of query parameters
-            # (e.g. SQLite), retrieve objects in batches if necessary.
-            if batch_size and batch_size < len(id_list):
-                qs = ()
-                for offset in range(0, len(id_list), batch_size):
-                    batch = id_list[offset:offset + batch_size]
-                    qs += tuple(self.filter(**{filter_key: batch}).order_by())
-            else:
-                qs = self.filter(**{filter_key: id_list}).order_by()
+            qs = self.filter(**{filter_key: id_list}).order_by()
         else:
             qs = self._chain()
         return {getattr(obj, field_name): obj for obj in qs}
