@@ -1737,7 +1737,7 @@ class Query(BaseExpression):
                     )
                 return Ref(name, self.annotation_select[name])
             else:
-                return annotation
+                return self.annotation_select[name]
         else:
             field_list = name.split(LOOKUP_SEP)
             annotation = self.annotations.get(field_list[0])
