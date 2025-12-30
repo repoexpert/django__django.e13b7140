@@ -571,9 +571,9 @@ class YearLookup(Lookup):
     def get_direct_rhs_sql(self, connection, rhs):
         return connection.operators[self.lookup_name] % rhs
 
-    def get_bound_params(self, start, finish):
+    def get_bound(self):
         raise NotImplementedError(
-            'subclasses of YearLookup must provide a get_bound_params() method'
+            'subclasses of YearComparisonLookup must provide a get_bound() method'
         )
 
 
