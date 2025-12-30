@@ -66,14 +66,16 @@ class Node:
         return other in self.children
 
     def __eq__(self, other):
-        return (
-            self.__class__ == other.__class__ and
-            (self.connector, self.negated) == (other.connector, other.negated) and
-            self.children == other.children
-        )
-
-    def __hash__(self):
-        return hash((self.__class__, self.connector, self.negated, *make_hashable(self.children)))
+        if self.__class__ != other.__class__:
+            return False
+        if (self.connector, self.negated) != (other.connector, other.negated):
+            return False
+        if len(self.children) != len(other.children):
+            return False
+        for c1, c2 in zip(self.children, other.children):
+            if c1 != c2:
+                return False
+        return True
 
     def add(self, data, conn_type, squash=True):
         """
