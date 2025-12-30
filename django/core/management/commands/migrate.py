@@ -3,9 +3,7 @@ import time
 from importlib import import_module
 
 from django.apps import apps
-from django.core.management.base import (
-    BaseCommand, CommandError, no_translations,
-)
+from django.core.management.base import BaseCommand, CommandError
 from django.core.management.sql import (
     emit_post_migrate_signal, emit_pre_migrate_signal,
 )
@@ -68,7 +66,6 @@ class Command(BaseCommand):
             help='Exits with a non-zero status if unapplied migrations exist.',
         )
 
-    @no_translations
     def handle(self, *args, **options):
         database = options['database']
         if not options['skip_checks']:
