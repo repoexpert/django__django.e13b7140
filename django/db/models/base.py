@@ -300,10 +300,7 @@ class ModelBase(type):
                             )
                         )
                 else:
-                    field = copy.deepcopy(field)
-                    if not base._meta.abstract:
-                        field.mti_inherited = True
-                    new_class.add_to_class(field.name, field)
+                    new_class.add_to_class(field.name, copy.deepcopy(field))
 
         # Copy indexes so that index names are unique when models extend an
         # abstract model.
