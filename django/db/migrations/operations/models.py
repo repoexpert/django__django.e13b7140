@@ -314,31 +314,39 @@ class RenameModel(ModelOperation):
         )
 
     def state_forwards(self, app_label, state):
-        # Add a new model.
-        renamed_model = state.models[app_label, self.old_name_lower].clone()
-        renamed_model.name = self.new_name
-        state.models[app_label, self.new_name_lower] = renamed_model
-        # Repoint all fields pointing to the old model to the new one.
-        old_model_tuple = (app_label, self.old_name_lower)
-        new_remote_model = '%s.%s' % (app_label, self.new_name)
-        to_reload = set()
-        for model_state, name, field, reference in get_references(state, old_model_tuple):
-            changed_field = None
-            if reference.to:
-                changed_field = field.clone()
-                changed_field.remote_field.model = new_remote_model
-            if reference.through:
-                if changed_field is None:
-                    changed_field = field.clone()
-                changed_field.remote_field.through = new_remote_model
-            if changed_field:
-                model_state.fields[name] = changed_field
-                to_reload.add((model_state.app_label, model_state.name_lower))
-        # Reload models related to old model before removing the old model.
-        state.reload_models(to_reload, delay=True)
-        # Remove the old model.
-        state.remove_model(app_label, self.old_name_lower)
-        state.reload_model(app_label, self.new_name_lower, delay=True)
+        # Get the old model and all of its related objects
+        model = state.models[app_label, self.old_name_lower]
+        all_related_objects = model.get_all_related_objects()
+        # Rename the model
+        state.rename_model(app_label, self.old_name, self.new_name)
+        # Repoint the FKs and M2Ms pointing to us
+        for related_object in all_related_objects:
+            # Use the new related key for self referential related objects.
+            if related_object.related_model == model:
+                related_key = (app_label, self.new_name_lower)
+            else:
+                related_key = (
+                    related_object.related_model._meta.app_label,
+                    related_object.related_model._meta.model_name,
+                )
+            new_model_state = state.models[related_key]
+            new_field = new_model_state.get_field_by_name(related_object.field.name)
+            new_field.remote_field.model = '%s.%s' % (app_label, self.new_name)
+        # Repoint the M2Ms pointing to us
+        for related_object in model.get_all_related_many_to_many_objects():
+            if related_object.related_model == model:
+                related_key = (app_label, self.new_name_lower)
+            else:
+                related_key = (
+                    related_object.related_model._meta.app_label,
+                    related_object.related_model._meta.model_name,
+                )
+            new_model_state = state.models[related_key]
+            new_field = new_model_state.get_field_by_name(related_object.field.name)
+            if new_field.remote_field.through and not isinstance(new_field.remote_field.through, str):
+                # If this is a delayed M2M relation, it can be changed by
+                # setting the `through` attribute to a string.
+                new_field.remote_field.through = '%s.%s' % (app_label, self.new_name)
 
     def database_forwards(self, app_label, schema_editor, from_state, to_state):
         new_model = to_state.apps.get_model(app_label, self.new_name)
