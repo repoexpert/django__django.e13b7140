@@ -101,6 +101,14 @@ class Avg(FixDurationInputMixin, NumericOutputFieldMixin, Aggregate):
     name = 'Avg'
     allow_distinct = True
 
+    def __init__(self, expression, **extra):
+        super(Avg, self).__init__(expression, output_field=FloatField(), **extra)
+
+    def convert_value(self, value, expression, connection, context):
+        if value is None:
+            return value
+        return float(value)
+
 
 class Count(Aggregate):
     function = 'COUNT'
