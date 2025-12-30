@@ -1,7 +1,8 @@
 """
 XML serializer.
 """
-import json
+from __future__ import unicode_literals
+
 from xml.dom import pulldom
 from xml.sax import handler
 from xml.sax.expatreader import ExpatParser as _ExpatParser
@@ -11,6 +12,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.serializers import base
 from django.db import DEFAULT_DB_ALIAS, models
+from django.utils.encoding import smart_text
 from django.utils.xmlutils import (
     SimplerXMLGenerator, UnserializableContentError,
 )
@@ -47,11 +49,11 @@ class Serializer(base.Serializer):
             raise base.SerializationError("Non-model object (%s) encountered during serialization" % type(obj))
 
         self.indent(1)
-        attrs = {'model': str(obj._meta)}
+        attrs = {"model": smart_text(obj._meta)}
         if not self.use_natural_primary_keys or not hasattr(obj, 'natural_key'):
-            obj_pk = obj.pk
+            obj_pk = obj._get_pk_val()
             if obj_pk is not None:
-                attrs['pk'] = str(obj_pk)
+                attrs['pk'] = smart_text(obj_pk)
 
         self.xml.startElement("object", attrs)
 
@@ -68,18 +70,14 @@ class Serializer(base.Serializer):
         ManyToManyFields).
         """
         self.indent(2)
-        self.xml.startElement('field', {
-            'name': field.name,
-            'type': field.get_internal_type(),
+        self.xml.startElement("field", {
+            "name": field.name,
+            "type": field.get_internal_type()
         })
 
         # Get a "string version" of the object's data.
         if getattr(obj, field.name) is not None:
             value = field.value_to_string(obj)
-            if field.get_internal_type() == 'JSONField':
-                # Dump value since JSONField.value_to_string() doesn't output
-                # strings.
-                value = json.dumps(value, cls=field.encoder)
             try:
                 self.xml.characters(value)
             except UnserializableContentError:
@@ -105,10 +103,10 @@ class Serializer(base.Serializer):
                 # Iterable natural keys are rolled out as subelements
                 for key_value in related:
                     self.xml.startElement("natural", {})
-                    self.xml.characters(str(key_value))
+                    self.xml.characters(smart_text(key_value))
                     self.xml.endElement("natural")
             else:
-                self.xml.characters(str(related_att))
+                self.xml.characters(smart_text(related_att))
         else:
             self.xml.addQuickElement("None")
         self.xml.endElement("field")
@@ -129,13 +127,13 @@ class Serializer(base.Serializer):
                     self.xml.startElement("object", {})
                     for key_value in natural:
                         self.xml.startElement("natural", {})
-                        self.xml.characters(str(key_value))
+                        self.xml.characters(smart_text(key_value))
                         self.xml.endElement("natural")
                     self.xml.endElement("object")
             else:
                 def handle_m2m(value):
                     self.xml.addQuickElement("object", attrs={
-                        'pk': str(value.pk)
+                        'pk': smart_text(value.pk)
                     })
             m2m_iter = getattr(obj, '_prefetched_objects_cache', {}).get(
                 field.name,
@@ -147,12 +145,12 @@ class Serializer(base.Serializer):
             self.xml.endElement("field")
 
     def _start_relational_field(self, field):
-        """Output the <field> element for relational fields."""
+        """Helper to output the <field> element for relational fields."""
         self.indent(2)
-        self.xml.startElement('field', {
-            'name': field.name,
-            'rel': field.remote_field.__class__.__name__,
-            'to': str(field.remote_field.model._meta),
+        self.xml.startElement("field", {
+            "name": field.name,
+            "rel": field.remote_field.__class__.__name__,
+            "to": smart_text(field.remote_field.model._meta),
         })
 
 
@@ -160,7 +158,7 @@ class Deserializer(base.Deserializer):
     """Deserialize XML."""
 
     def __init__(self, stream_or_string, *, using=DEFAULT_DB_ALIAS, ignorenonexistent=False, **options):
-        super().__init__(stream_or_string, **options)
+        super(Deserializer, self).__init__(stream_or_string, **options)
         self.handle_forward_references = options.pop('handle_forward_references', False)
         self.event_stream = pulldom.parse(self.stream, self._make_parser())
         self.db = using
@@ -237,9 +235,6 @@ class Deserializer(base.Deserializer):
                     value = None
                 else:
                     value = field.to_python(getInnerText(field_node).strip())
-                    # Load value since JSONField.to_python() outputs strings.
-                    if field.get_internal_type() == 'JSONField':
-                        value = json.loads(value, cls=field.decoder)
                 data[field.name] = value
 
         obj = base.build_instance(Model, data, self.db)
@@ -356,7 +351,7 @@ class DefusedExpatParser(_ExpatParser):
     Forbid DTDs, external entity references
     """
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+        super(DefusedExpatParser, self).__init__(*args, **kwargs)
         self.setFeature(handler.feature_external_ges, False)
         self.setFeature(handler.feature_external_pes, False)
 
@@ -392,7 +387,7 @@ class DefusedXmlException(ValueError):
 class DTDForbidden(DefusedXmlException):
     """Document type definition is forbidden."""
     def __init__(self, name, sysid, pubid):
-        super().__init__()
+        super(DTDForbidden, self).__init__()
         self.name = name
         self.sysid = sysid
         self.pubid = pubid
@@ -405,7 +400,7 @@ class DTDForbidden(DefusedXmlException):
 class EntitiesForbidden(DefusedXmlException):
     """Entity definition is forbidden."""
     def __init__(self, name, value, base, sysid, pubid, notation_name):
-        super().__init__()
+        super(EntitiesForbidden, self).__init__()
         self.name = name
         self.value = value
         self.base = base
@@ -421,7 +416,7 @@ class EntitiesForbidden(DefusedXmlException):
 class ExternalReferenceForbidden(DefusedXmlException):
     """Resolving an external reference is forbidden."""
     def __init__(self, context, base, sysid, pubid):
-        super().__init__()
+        super(ExternalReferenceForbidden, self).__init__()
         self.context = context
         self.base = base
         self.sysid = sysid
