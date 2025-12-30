@@ -481,17 +481,15 @@ class FileResponse(StreamingHttpResponse):
             else:
                 self.headers['Content-Type'] = 'application/octet-stream'
 
-        filename = self.filename or os.path.basename(filename)
-        if filename:
-            disposition = 'attachment' if self.as_attachment else 'inline'
-            try:
-                filename.encode('ascii')
-                file_expr = 'filename="{}"'.format(filename)
-            except UnicodeEncodeError:
-                file_expr = "filename*=utf-8''{}".format(quote(filename))
-            self.headers['Content-Disposition'] = '{}; {}'.format(disposition, file_expr)
-        elif self.as_attachment:
-            self.headers['Content-Disposition'] = 'attachment'
+        if self.as_attachment:
+            filename = self.filename or os.path.basename(filename)
+            if filename:
+                try:
+                    filename.encode('ascii')
+                    file_expr = 'filename="{}"'.format(filename)
+                except UnicodeEncodeError:
+                    file_expr = "filename*=utf-8''{}".format(quote(filename))
+                self.headers['Content-Disposition'] = 'attachment; {}'.format(file_expr)
 
 
 class HttpResponseRedirectBase(HttpResponse):
