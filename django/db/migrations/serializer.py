@@ -7,7 +7,6 @@ import functools
 import math
 import os
 import pathlib
-import re
 import types
 import uuid
 
@@ -234,14 +233,13 @@ class PathSerializer(BaseSerializer):
 
 class RegexSerializer(BaseSerializer):
     def serialize(self):
+        imports = {"import re"}
         regex_pattern, pattern_imports = serializer_factory(self.value.pattern).serialize()
-        # Turn off default implicit flags (e.g. re.U) because regexes with the
-        # same implicit and explicit flags aren't equal.
-        flags = self.value.flags ^ re.compile('').flags
-        regex_flags, flag_imports = serializer_factory(flags).serialize()
-        imports = {'import re', *pattern_imports, *flag_imports}
+        regex_flags, flag_imports = serializer_factory(self.value.flags).serialize()
+        imports.update(pattern_imports)
+        imports.update(flag_imports)
         args = [regex_pattern]
-        if flags:
+        if self.value.flags:
             args.append(regex_flags)
         return "re.compile(%s)" % ', '.join(args), imports
 

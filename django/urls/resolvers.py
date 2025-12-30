@@ -187,7 +187,7 @@ class RegexPattern(CheckURLMixin):
     def _compile(self, regex):
         """Compile and return the given regular expression."""
         try:
-            return re.compile(regex)
+            return re.compile(regex, re.UNICODE)
         except re.error as e:
             raise ImproperlyConfigured(
                 '"%s" is not a valid regular expression: %s' % (regex, e)
@@ -660,9 +660,9 @@ class URLResolver:
                 # Then, if we have a match, redo the substitution with quoted
                 # arguments in order to return a properly encoded URL.
                 candidate_pat = _prefix.replace('%', '%%') + result
-                if re.search('^%s%s' % (re.escape(_prefix), pattern), candidate_pat % text_candidate_subs):
+                if re.search('^%s%s' % (re.escape(_prefix), pattern), candidate_pat % candidate_subs, re.UNICODE):
                     # safe characters from `pchar` definition of RFC 3986
-                    url = quote(candidate_pat % text_candidate_subs, safe=RFC3986_SUBDELIMS + '/~:@')
+                    url = urlquote(candidate_pat % candidate_subs, safe=RFC3986_SUBDELIMS + str('/~:@'))
                     # Don't allow construction of scheme relative urls.
                     return escape_leading_slashes(url)
         # lookup_view can be URL name or callable, but callables are not

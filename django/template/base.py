@@ -604,7 +604,7 @@ filter_raw_string = r"""
     'arg_sep': re.escape(FILTER_ARGUMENT_SEPARATOR),
 }
 
-filter_re = _lazy_re_compile(filter_raw_string, re.VERBOSE)
+filter_re = re.compile(filter_raw_string, re.UNICODE | re.VERBOSE)
 
 
 class FilterExpression:
