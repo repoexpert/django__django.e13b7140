@@ -653,7 +653,6 @@ class ModelAdminChecks(BaseModelAdminChecks):
             *self._check_search_fields(admin_obj),
             *self._check_date_hierarchy(admin_obj),
             *self._check_action_permission_methods(admin_obj),
-            *self._check_actions_uniqueness(admin_obj),
         ]
 
     def _check_save_as(self, obj):
@@ -998,23 +997,6 @@ class ModelAdminChecks(BaseModelAdminChecks):
                             id='admin.E129',
                         )
                     )
-        return errors
-
-    def _check_actions_uniqueness(self, obj):
-        """Check that every action has a unique __name__."""
-        errors = []
-        names = collections.Counter(name for _, name, _ in obj._get_base_actions())
-        for name, count in names.items():
-            if count > 1:
-                errors.append(checks.Error(
-                    '__name__ attributes of actions defined in %s must be '
-                    'unique. Name %r is not unique.' % (
-                        obj.__class__.__name__,
-                        name,
-                    ),
-                    obj=obj.__class__,
-                    id='admin.E130',
-                ))
         return errors
 
 
