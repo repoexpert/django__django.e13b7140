@@ -165,10 +165,10 @@ class BrokenLinkEmailsMiddleware(MiddlewareMixin):
         if not self.is_internal_request(domain, referer) and '?' in referer:
             return True
 
-        # The referer is equal to the current URL, ignoring the scheme (assumed
-        # to be a poorly implemented bot).
-        parsed_referer = urlparse(referer)
-        if parsed_referer.netloc in ['', domain] and parsed_referer.path == uri:
+        # The referer is equal to the current URL (assumed to be a
+        # malicious bot).
+        full_url = '%s://%s%s' % (request.scheme, domain, uri)
+        if referer in (uri, full_url):
             return True
 
         return any(pattern.search(uri) for pattern in settings.IGNORABLE_404_URLS)
