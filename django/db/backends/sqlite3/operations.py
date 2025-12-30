@@ -200,19 +200,20 @@ class DatabaseOperations(BaseDatabaseOperations):
         # Django's test suite.
         return lru_cache(maxsize=512)(self.__references_graph)
 
-    def sql_flush(self, style, tables, *, reset_sequences=False, allow_cascade=False):
-        if tables and allow_cascade:
-            # Simulate TRUNCATE CASCADE by recursively collecting the tables
-            # referencing the tables to be flushed.
-            tables = set(chain.from_iterable(self._references_graph(table) for table in tables))
+    def sql_flush(self, style, tables, sequences, allow_cascade=False):
+        # NB: The generated SQL below is specific to SQLite
+        # Note: The DELETE FROM... SQL generated below works for SQLite databases
+        # because constraints don't exist
         sql = ['%s %s %s;' % (
             style.SQL_KEYWORD('DELETE'),
             style.SQL_KEYWORD('FROM'),
             style.SQL_FIELD(self.quote_name(table))
         ) for table in tables]
-        if reset_sequences:
-            sequences = [{'table': table} for table in tables]
-            sql.extend(self.sequence_reset_by_name_sql(style, sequences))
+        sql.extend(self.sequence_reset_by_name_sql(style, sequences))
+        # For consistency with other backends, we don't empty the sequence
+        # table. Instead, we leave it up to the client to decide whether or
+        # not to reset the sequences. (The command to do so is available in the
+        # sql_flush() implementations). Just return SQL at this point
         return sql
 
     def sequence_reset_by_name_sql(self, style, sequences):

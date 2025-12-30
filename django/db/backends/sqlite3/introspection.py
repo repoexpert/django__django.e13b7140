@@ -222,22 +222,6 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
                 return m[1] if m[1] else m[2]
         return None
 
-    def _get_foreign_key_constraints(self, cursor, table_name):
-        constraints = {}
-        cursor.execute('PRAGMA foreign_key_list(%s)' % self.connection.ops.quote_name(table_name))
-        for row in cursor.fetchall():
-            # Remaining on_update/on_delete/match values are of no interest.
-            id_, _, table, from_, to = row[:5]
-            constraints['fk_%d' % id_] = {
-                'columns': [from_],
-                'primary_key': False,
-                'unique': False,
-                'foreign_key': (table, to),
-                'check': False,
-                'index': False,
-            }
-        return constraints
-
     def _parse_column_or_constraint_definition(self, tokens, columns):
         token = None
         is_constraint_definition = None
@@ -434,7 +418,6 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
                 "check": False,
                 "index": False,
             }
-        constraints.update(self._get_foreign_key_constraints(cursor, table_name))
         return constraints
 
     def _get_column_collations(self, cursor, table_name):

@@ -13,28 +13,26 @@ from django.db.transaction import atomic
 class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
 
     sql_delete_table = "DROP TABLE %(table)s"
-    sql_create_fk = None
-    sql_create_inline_fk = "REFERENCES %(to_table)s (%(to_column)s) DEFERRABLE INITIALLY DEFERRED"
+    sql_create_inline_fk = "REFERENCES %(to_table)s (%(to_column)s)"
     sql_create_unique = "CREATE UNIQUE INDEX %(name)s ON %(table)s (%(columns)s)"
     sql_delete_unique = "DROP INDEX %(name)s"
 
     def __enter__(self):
-        # Some SQLite schema alterations need foreign key constraints to be
-        # disabled. Enforce it here for the duration of the schema edition.
-        if not self.connection.disable_constraint_checking():
-            raise NotSupportedError(
-                'SQLite schema editor cannot be used while foreign key '
-                'constraint checks are enabled. Make sure to disable them '
-                'before entering a transaction.atomic() context because '
-                'SQLite does not support disabling them in the middle of '
-                'a multi-statement transaction.'
-            )
+        with self.connection.cursor() as c:
+            # Some SQLite schema alterations need foreign key constraints to be
+            # disabled. This is the default in SQLite but can be changed with a
+            # build flag and might change in future, so can't be relied upon.
+            # Enforce it here for the duration of the transaction.
+            c.execute('PRAGMA foreign_keys')
+            self._initial_pragma_fk = c.fetchone()[0]
+            c.execute('PRAGMA foreign_keys = 0')
         return super().__enter__()
 
     def __exit__(self, exc_type, exc_value, traceback):
-        self.connection.check_constraints()
         super().__exit__(exc_type, exc_value, traceback)
-        self.connection.enable_constraint_checking()
+        with self.connection.cursor() as c:
+            # Restore initial FK setting - PRAGMA values can't be parametrized
+            c.execute('PRAGMA foreign_keys = %s' % int(self._initial_pragma_fk))
 
     def quote_value(self, value):
         # The backend "mostly works" without this function and there are use
@@ -360,28 +358,11 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
             return self.execute(self._rename_field_sql(model._meta.db_table, old_field, new_field, new_type))
         # Alter by remaking table
         self._remake_table(model, alter_field=(old_field, new_field))
-        # Rebuild tables with FKs pointing to this field.
-        if new_field.unique and old_type != new_type:
-            related_models = set()
-            opts = new_field.model._meta
-            for remote_field in opts.related_objects:
-                # Ignore self-relationship since the table was already rebuilt.
-                if remote_field.related_model == model:
-                    continue
-                if not remote_field.many_to_many:
-                    if remote_field.field_name == new_field.name:
-                        related_models.add(remote_field.related_model)
-                elif new_field.primary_key and remote_field.through._meta.auto_created:
-                    related_models.add(remote_field.through)
-            if new_field.primary_key:
-                for many_to_many in opts.many_to_many:
-                    # Ignore self-relationship since the table was already rebuilt.
-                    if many_to_many.related_model == model:
-                        continue
-                    if many_to_many.remote_field.through._meta.auto_created:
-                        related_models.add(many_to_many.remote_field.through)
-            for related_model in related_models:
-                self._remake_table(related_model)
+        # Rebuild tables with FKs pointing to this field if the PK type changed.
+        if old_field.primary_key and new_field.primary_key and old_type != new_type:
+            for rel in new_field.model._meta.related_objects:
+                if not rel.many_to_many:
+                    self._remake_table(rel.related_model)
 
     def _alter_many_to_many(self, model, old_field, new_field, strict):
         """Alter M2Ms to repoint their to= endpoints."""

@@ -302,19 +302,6 @@ class DatabaseWrapper(BaseDatabaseWrapper):
         with self.wrap_database_errors:
             self.connection.isolation_level = level
 
-    def disable_constraint_checking(self):
-        with self.cursor() as cursor:
-            cursor.execute('PRAGMA foreign_keys = OFF')
-            # Foreign key constraints cannot be turned off while in a multi-
-            # statement transaction. Fetch the current state of the pragma
-            # to determine if constraints are effectively disabled.
-            enabled = cursor.execute('PRAGMA foreign_keys').fetchone()[0]
-        return not bool(enabled)
-
-    def enable_constraint_checking(self):
-        with self.cursor() as cursor:
-            cursor.execute('PRAGMA foreign_keys = ON')
-
     def check_constraints(self, table_names=None):
         """
         Check each table name in `table_names` for rows with invalid foreign

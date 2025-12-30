@@ -5,7 +5,7 @@ from importlib import import_module
 import sqlparse
 
 from django.conf import settings
-from django.db import NotSupportedError, transaction
+from django.db import NotSupportedError
 from django.db.backends import utils
 from django.utils import timezone
 from django.utils.encoding import force_str
@@ -396,16 +396,6 @@ class BaseDatabaseOperations:
         PostgreSQL requires a cascade even if these tables are empty.
         """
         raise NotImplementedError('subclasses of BaseDatabaseOperations must provide an sql_flush() method')
-
-    def execute_sql_flush(self, sql_list):
-        """Execute a list of SQL statements to flush the database."""
-        with transaction.atomic(
-            using=self.connection.alias,
-            savepoint=self.connection.features.can_rollback_ddl,
-        ):
-            with self.connection.cursor() as cursor:
-                for sql in sql_list:
-                    cursor.execute(sql)
 
     def sequence_reset_by_name_sql(self, style, sequences):
         """
