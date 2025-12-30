@@ -83,11 +83,6 @@ class BaseMemcachedCache(BaseCache):
             # make sure the key doesn't keep its old value in case of failure to set (memcached's 1MB limit)
             self._cache.delete(key)
 
-    def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
-        key = self.make_key(key, version=version)
-        self.validate_key(key)
-        return bool(self._cache.touch(key, self.get_backend_timeout(timeout)))
-
     def delete(self, key, version=None):
         key = self.make_key(key, version=version)
         self.validate_key(key)
@@ -214,13 +209,6 @@ class PyLibMCCache(BaseMemcachedCache):
         for server in self._servers:
             output.append(server[5:] if server.startswith('unix:') else server)
         return output
-
-    def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
-        key = self.make_key(key, version=version)
-        self.validate_key(key)
-        if timeout == 0:
-            return self._cache.delete(key)
-        return self._cache.touch(key, self.get_backend_timeout(timeout))
 
     def close(self, **kwargs):
         # libmemcached manages its own connections. Don't call disconnect_all()
