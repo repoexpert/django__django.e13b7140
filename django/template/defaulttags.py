@@ -9,7 +9,7 @@ from itertools import cycle as itertools_cycle, groupby
 from django.conf import settings
 from django.utils import timezone
 from django.utils.deprecation import RemovedInDjango40Warning
-from django.utils.html import conditional_escape, format_html
+from django.utils.html import format_html
 from django.utils.lorem_ipsum import paragraphs, words
 from django.utils.safestring import mark_safe
 
@@ -452,8 +452,6 @@ class URLNode(Node):
             context[self.asvar] = url
             return ''
         else:
-            if context.autoescape:
-                url = conditional_escape(url)
             return url
 
 
