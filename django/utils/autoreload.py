@@ -3,7 +3,6 @@ import itertools
 import logging
 import os
 import signal
-import subprocess
 import sys
 import threading
 import time
@@ -252,12 +251,15 @@ def trigger_reload(filename):
 
 
 def restart_with_reloader():
-    new_environ = {**os.environ, DJANGO_AUTORELOAD_ENV: 'true'}
-    args = get_child_arguments()
     while True:
-        p = subprocess.run(args, env=new_environ, close_fds=False)
-        if p.returncode != 3:
-            return p.returncode
+        args = [sys.executable] + ['-W%s' % o for o in sys.warnoptions] + sys.argv
+        if sys.platform == "win32":
+            args = ['"%s"' % arg for arg in args]
+        new_environ = os.environ.copy()
+        new_environ["RUN_MAIN"] = 'true'
+        exit_code = os.spawnve(os.P_WAIT, sys.executable, args, new_environ)
+        if exit_code != 3:
+            return exit_code
 
 
 class BaseReloader:
