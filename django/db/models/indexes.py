@@ -14,7 +14,7 @@ class Index:
     def __init__(
         self,
         *,
-        fields=(),
+        fields=[],
         name=None,
         db_tablespace=None,
         opclasses=(),
@@ -27,8 +27,8 @@ class Index:
             raise ValueError('Index.condition must be a Q instance.')
         if condition and not name:
             raise ValueError('An index must be named to use condition.')
-        if not isinstance(fields, (list, tuple)):
-            raise ValueError('Index.fields must be a list or tuple.')
+        if not isinstance(fields, list):
+            raise ValueError('Index.fields must be a list.')
         if not isinstance(opclasses, (list, tuple)):
             raise ValueError('Index.opclasses must be a list or tuple.')
         if opclasses and len(fields) != len(opclasses):
@@ -39,7 +39,7 @@ class Index:
             raise ValueError('A covering index must be named.')
         if not isinstance(include, (type(None), list, tuple)):
             raise ValueError('Index.include must be a list or tuple.')
-        self.fields = list(fields)
+        self.fields = fields
         # A list of 2-tuple with the field name and ordering ('' or 'DESC').
         self.fields_orders = [
             (field_name[1:], 'DESC') if field_name.startswith('-') else (field_name, '')
