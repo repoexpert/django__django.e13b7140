@@ -621,14 +621,12 @@ class QuerySet:
         defaults = defaults or {}
         params = {k: v for k, v in kwargs.items() if LOOKUP_SEP not in k}
         params.update(defaults)
-        property_names = self.model._meta._property_names
         invalid_params = []
         for param in params:
             try:
                 self.model._meta.get_field(param)
             except exceptions.FieldDoesNotExist:
-                # It's okay to use a model's property if it has a setter.
-                if not (param in property_names and getattr(self.model, param).fset):
+                if param != 'pk':  # It's okay to use a model's pk property.
                     invalid_params.append(param)
         if invalid_params:
             raise exceptions.FieldError(

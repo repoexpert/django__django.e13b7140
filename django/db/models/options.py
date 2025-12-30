@@ -875,7 +875,10 @@ class Options:
 
     @cached_property
     def _property_names(self):
-        """Return a set of the names of the properties defined on the model."""
+        """
+        Return a set of the names of the properties defined on the model.
+        Internal helper for model initialization.
+        """
         names = []
         for name in dir(self.model):
             attr = inspect.getattr_static(self.model, name)
