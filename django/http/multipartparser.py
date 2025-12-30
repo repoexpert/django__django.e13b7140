@@ -8,7 +8,6 @@ import base64
 import binascii
 import cgi
 import collections
-import html
 import os
 from urllib.parse import unquote
 
@@ -21,6 +20,7 @@ from django.core.files.uploadhandler import (
 )
 from django.utils.datastructures import MultiValueDict
 from django.utils.encoding import force_str
+from django.utils.text import unescape_entities
 
 __all__ = ('MultiPartParser', 'MultiPartParserError', 'InputStreamExhausted')
 
@@ -214,7 +214,7 @@ class MultiPartParser:
                     if file_name:
                         file_name = os.path.basename(file_name)
                         file_name = force_str(file_name, encoding, errors='replace')
-                        file_name = self.IE_sanitize(html.unescape(file_name))
+                        file_name = self.IE_sanitize(unescape_entities(file_name))
                     if not file_name:
                         continue
 
