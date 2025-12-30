@@ -1,5 +1,6 @@
 import operator
 import platform
+import sys
 
 from django.db import transaction
 from django.db.backends.base.features import BaseDatabaseFeatures
@@ -44,6 +45,10 @@ class DatabaseFeatures(BaseDatabaseFeatures):
     supports_order_by_nulls_modifier = Database.sqlite_version_info >= (3, 30, 0)
     order_by_nulls_first = True
     supports_json_field_contains = False
+    can_introspect_decimal_field = False
+    can_introspect_duration_field = False
+    can_introspect_positive_integer_field = True
+    can_introspect_small_integer_field = True
     test_collations = {
         'ci': 'nocase',
         'cs': 'binary',
@@ -111,3 +116,7 @@ class DatabaseFeatures(BaseDatabaseFeatures):
 
     can_introspect_json_field = property(operator.attrgetter('supports_json_field'))
     has_json_object_function = property(operator.attrgetter('supports_json_field'))
+
+    @cached_property
+    def autocommits_when_autocommit_is_off(self):
+        return sys.version_info < (3, 6)

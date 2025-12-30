@@ -1,17 +1,13 @@
 import re
-from collections import namedtuple
 
 import sqlparse
 
 from django.db.backends.base.introspection import (
-    BaseDatabaseIntrospection, FieldInfo as BaseFieldInfo, TableInfo,
+    BaseDatabaseIntrospection, FieldInfo, TableInfo,
 )
-from django.db.models import Index
-from django.utils.regex_helper import _lazy_re_compile
+from django.db.models.indexes import Index
 
-FieldInfo = namedtuple('FieldInfo', BaseFieldInfo._fields + ('pk', 'has_json_constraint'))
-
-field_size_re = _lazy_re_compile(r'^\s*(?:var)?char\s*\(\s*(\d+)\s*\)\s*$')
+field_size_re = re.compile(r'^\s*(?:var)?char\s*\(\s*(\d+)\s*\)\s*$')
 
 
 def get_field_size(name):
@@ -57,16 +53,6 @@ class FlexibleFieldLookupDict:
 class DatabaseIntrospection(BaseDatabaseIntrospection):
     data_types_reverse = FlexibleFieldLookupDict()
 
-    def get_field_type(self, data_type, description):
-        field_type = super().get_field_type(data_type, description)
-        if description.pk and field_type in {'BigIntegerField', 'IntegerField', 'SmallIntegerField'}:
-            # No support for BigAutoField or SmallAutoField as SQLite treats
-            # all integer primary keys as signed 64-bit integers.
-            return 'AutoField'
-        if description.has_json_constraint:
-            return 'JSONField'
-        return field_type
-
     def get_table_list(self, cursor):
         """Return a list of table and view names in the current database."""
         # Skip the sqlite_sequence system table used for autoincrement key
@@ -77,35 +63,27 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
             ORDER BY name""")
         return [TableInfo(row[0], row[1][0]) for row in cursor.fetchall()]
 
+    def _table_info(self, cursor, name):
+        cursor.execute('PRAGMA table_info(%s)' % self.connection.ops.quote_name(name))
+        return [{'name': field[1], 'type': field[2], 'null_ok': not field[3],
+                 'default': field[4], 'pk': field[5]} for field in cursor.fetchall()]
+
     def get_table_description(self, cursor, table_name):
         """
         Return a description of the table with the DB-API cursor.description
         interface.
         """
-        cursor.execute('PRAGMA table_info(%s)' % self.connection.ops.quote_name(table_name))
-        table_info = cursor.fetchall()
-        collations = self._get_column_collations(cursor, table_name)
-        json_columns = set()
-        if self.connection.features.can_introspect_json_field:
-            for line in table_info:
-                column = line[1]
-                json_constraint_sql = '%%json_valid("%s")%%' % column
-                has_json_constraint = cursor.execute("""
-                    SELECT sql
-                    FROM sqlite_master
-                    WHERE
-                        type = 'table' AND
-                        name = %s AND
-                        sql LIKE %s
-                """, [table_name, json_constraint_sql]).fetchone()
-                if has_json_constraint:
-                    json_columns.add(column)
         return [
             FieldInfo(
-                name, data_type, None, get_field_size(data_type), None, None,
-                not notnull, default, collations.get(name), pk == 1, name in json_columns
-            )
-            for cid, name, data_type, notnull, default, pk in table_info
+                info['name'],
+                info['type'],
+                None,
+                get_field_size(info['type']),
+                None,
+                None,
+                info['null_ok'],
+                info['default'],
+            ) for info in self._table_info(cursor, table_name)
         ]
 
     def get_sequences(self, cursor, table_name, table_fields=()):
