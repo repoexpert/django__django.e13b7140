@@ -17,22 +17,15 @@ class Index:
         fields=(),
         name=None,
         db_tablespace=None,
-        opclasses=(),
         condition=None,
         include=None,
     ):
-        if opclasses and not name:
-            raise ValueError('An index must be named to use opclasses.')
         if not isinstance(condition, (type(None), Q)):
             raise ValueError('Index.condition must be a Q instance.')
         if condition and not name:
             raise ValueError('An index must be named to use condition.')
         if not isinstance(fields, (list, tuple)):
             raise ValueError('Index.fields must be a list or tuple.')
-        if not isinstance(opclasses, (list, tuple)):
-            raise ValueError('Index.opclasses must be a list or tuple.')
-        if opclasses and len(fields) != len(opclasses):
-            raise ValueError('Index.fields and Index.opclasses must have the same number of elements.')
         if not fields:
             raise ValueError('At least one field is required to define an index.')
         if include and not name:
@@ -47,7 +40,6 @@ class Index:
         ]
         self.name = name or ''
         self.db_tablespace = db_tablespace
-        self.opclasses = opclasses
         self.condition = condition
         self.include = tuple(include) if include else ()
 
@@ -68,7 +60,7 @@ class Index:
         return schema_editor._create_index_sql(
             model, fields=fields, name=self.name, using=using,
             db_tablespace=self.db_tablespace, col_suffixes=col_suffixes,
-            opclasses=self.opclasses, condition=condition, include=include,
+            condition=condition, include=include,
             **kwargs,
         )
 
@@ -81,8 +73,6 @@ class Index:
         kwargs = {'fields': self.fields, 'name': self.name}
         if self.db_tablespace is not None:
             kwargs['db_tablespace'] = self.db_tablespace
-        if self.opclasses:
-            kwargs['opclasses'] = self.opclasses
         if self.condition:
             kwargs['condition'] = self.condition
         if self.include:

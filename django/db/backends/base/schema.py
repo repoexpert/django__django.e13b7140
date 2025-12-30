@@ -991,7 +991,7 @@ class BaseDatabaseSchemaEditor:
         )
 
     def _create_index_sql(self, model, *, fields=None, name=None, suffix='', using='',
-                          db_tablespace=None, col_suffixes=(), sql=None, opclasses=(),
+                          db_tablespace=None, col_suffixes=(), sql=None,
                           condition=None, include=None):
         """
         Return the SQL statement to create the index for one or several fields.
@@ -1014,7 +1014,7 @@ class BaseDatabaseSchemaEditor:
             table=Table(table, self.quote_name),
             name=IndexName(table, columns, suffix, create_index_name),
             using=using,
-            columns=self._index_columns(table, columns, col_suffixes, opclasses),
+            columns=Columns(table, columns, self.quote_name, col_suffixes=col_suffixes),
             extra=tablespace_sql,
             condition=self._index_condition_sql(condition),
             include=self._index_include_sql(model, include),
