@@ -34,10 +34,6 @@ class Command(BaseCommand):
             help='Tells Django to NOT prompt the user for input of any kind.',
         )
         parser.add_argument(
-            '--squashed-name',
-            help='Sets the name of the new squashed migration.',
-        )
-        parser.add_argument(
             '--no-header', action='store_false', dest='include_header',
             help='Do not add a header comment to the new squashed migration.',
         )
@@ -50,7 +46,6 @@ class Command(BaseCommand):
         start_migration_name = options['start_migration_name']
         migration_name = options['migration_name']
         no_optimize = options['no_optimize']
-        squashed_name = options['squashed_name']
         include_header = options['include_header']
         # Validate app_label.
         try:
@@ -169,17 +164,9 @@ class Command(BaseCommand):
             "replaces": replaces,
         })
         if start_migration_name:
-            if squashed_name:
-                # Use the name from --squashed-name.
-                prefix, _ = start_migration.name.split('_', 1)
-                name = '%s_%s' % (prefix, squashed_name)
-            else:
-                # Generate a name.
-                name = '%s_squashed_%s' % (start_migration.name, migration.name)
-            new_migration = subclass(name, app_label)
+            new_migration = subclass("%s_squashed_%s" % (start_migration.name, migration.name), app_label)
         else:
-            name = '0001_%s' % (squashed_name or 'squashed_%s' % migration.name)
-            new_migration = subclass(name, app_label)
+            new_migration = subclass("0001_squashed_%s" % migration.name, app_label)
             new_migration.initial = True
 
         # Write out the new migration file
