@@ -1715,36 +1715,20 @@ class Query(BaseExpression):
     def _gen_col_aliases(cls, exprs):
         yield from (expr.alias for expr in cls._gen_cols(exprs))
 
-    def resolve_ref(self, name, allow_joins=True, reuse=None, summarize=False):
-        annotation = self.annotations.get(name)
-        if annotation is not None:
-            if not allow_joins:
-                for alias in self._gen_col_aliases([annotation]):
-                    if isinstance(self.alias_map[alias], Join):
-                        raise FieldError(
-                            'Joined field references are not permitted in '
-                            'this query'
-                        )
+    def resolve_ref(self, name, allow_joins=True, reuse=None, summarize=False, simple_col=False):
+        if not allow_joins and LOOKUP_SEP in name:
+            raise FieldError("Joined field references are not permitted in this query")
+        if name in self.annotations:
             if summarize:
                 # Summarize currently means we are doing an aggregate() query
                 # which is executed as a wrapped subquery if any of the
                 # aggregate() elements reference an existing annotation. In
                 # that case we need to return a Ref to the subquery's annotation.
-                if name not in self.annotation_select:
-                    raise FieldError(
-                        "Cannot aggregate over the '%s' alias. Use annotate() "
-                        "to promote it." % name
-                    )
                 return Ref(name, self.annotation_select[name])
             else:
-                return annotation
+                return self.annotations[name]
         else:
             field_list = name.split(LOOKUP_SEP)
-            annotation = self.annotations.get(field_list[0])
-            if annotation is not None:
-                for transform in field_list[1:]:
-                    annotation = self.try_transform(annotation, transform)
-                return annotation
             join_info = self.setup_joins(field_list, self.get_meta(), self.get_initial_alias(), can_reuse=reuse)
             targets, final_alias, join_list = self.trim_joins(join_info.targets, join_info.joins, join_info.path)
             if not allow_joins and len(join_list) > 1:
