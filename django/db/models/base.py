@@ -1239,7 +1239,7 @@ class Model(metaclass=ModelBase):
 
     def clean_fields(self, exclude=None):
         """
-        Clean all fields and raise a ValidationError containing a dict
+        Cleans all fields and raises a ValidationError containing message_dict
         of all validation errors if any occur.
         """
         if exclude is None:
