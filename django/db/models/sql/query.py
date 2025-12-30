@@ -7,7 +7,6 @@ databases). The abstraction barrier only works one way: this module has to know
 all about the internals of models in order to get the information it needs.
 """
 import copy
-import difflib
 import functools
 import inspect
 import sys
@@ -1214,16 +1213,10 @@ class Query(BaseExpression):
         if transform_class:
             return transform_class(lhs)
         else:
-            output_field = lhs.output_field.__class__
-            suggested_lookups = difflib.get_close_matches(name, output_field.get_lookups())
-            if suggested_lookups:
-                suggestion = ', perhaps you meant %s?' % ' or '.join(suggested_lookups)
-            else:
-                suggestion = '.'
             raise FieldError(
                 "Unsupported lookup '%s' for %s or join on the field not "
-                "permitted%s" % (name, output_field.__name__, suggestion)
-            )
+                "permitted." %
+                (name, lhs.output_field.__class__.__name__))
 
     def build_filter(self, filter_expr, branch_negated=False, current_negated=False,
                      can_reuse=None, allow_joins=True, split_subq=True,
