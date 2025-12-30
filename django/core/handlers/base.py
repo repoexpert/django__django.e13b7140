@@ -192,14 +192,6 @@ class BaseHandler:
         if hasattr(response, 'render') and callable(response.render):
             for middleware_method in self._template_response_middleware:
                 response = middleware_method(request, response)
-                # Complain if the template response middleware returned None (a common error).
-                self.check_response(
-                    response,
-                    middleware_method,
-                    name='%s.process_template_response' % (
-                        middleware_method.__self__.__class__.__name__,
-                    )
-                )
             try:
                 response = response.render()
             except Exception as e:
@@ -247,15 +239,6 @@ class BaseHandler:
         if hasattr(response, 'render') and callable(response.render):
             for middleware_method in self._template_response_middleware:
                 response = await middleware_method(request, response)
-                # Complain if the template response middleware returned None or
-                # an uncalled coroutine.
-                self.check_response(
-                    response,
-                    middleware_method,
-                    name='%s.process_template_response' % (
-                        middleware_method.__self__.__class__.__name__,
-                    )
-                )
             try:
                 if asyncio.iscoroutinefunction(response.render):
                     response = await response.render()
